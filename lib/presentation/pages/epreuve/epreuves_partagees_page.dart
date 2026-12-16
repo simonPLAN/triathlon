@@ -7,7 +7,7 @@ import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
 import '../../widgets/competition/badge_statut_competition.dart';
-import '../manche/manches_page.dart';
+import '../../widgets/manche/section_manches_epreuve.dart';
 
 class EpreuvesPartageesPage extends StatefulWidget {
   const EpreuvesPartageesPage({
@@ -33,6 +33,9 @@ class _EpreuvesPartageesPageState extends State<EpreuvesPartageesPage> {
   List<EpreuvePartagee> _epreuves = const [];
   String? _erreur;
   bool _chargement = true;
+
+  /// Épreuve dont les manches sont dépliées (une seule à la fois).
+  String? _epreuveOuverteId;
 
   @override
   void initState() {
@@ -60,15 +63,19 @@ class _EpreuvesPartageesPageState extends State<EpreuvesPartageesPage> {
     }
   }
 
-  Future<void> _ouvrir(EpreuvePartagee element) async {
+  Future<void> _basculer(EpreuvePartagee element) async {
     if (_chargement) return;
+    if (_epreuveOuverteId == element.epreuve.id) {
+      setState(() => _epreuveOuverteId = null);
+      return;
+    }
     // Chaque ouverture revérifie l’affectation, notamment après une révocation.
     await _charger();
     if (!mounted || _erreur != null) return;
-    final actuelles = _epreuves.where(
+    final accesToujoursValide = _epreuves.any(
       (e) => e.epreuve.id == element.epreuve.id,
     );
-    if (actuelles.isEmpty) {
+    if (!accesToujoursValide) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Ton accès à cette épreuve a été retiré.'),
@@ -76,24 +83,7 @@ class _EpreuvesPartageesPageState extends State<EpreuvesPartageesPage> {
       );
       return;
     }
-    final actuelle = actuelles.first;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ManchesPage(
-          competition: actuelle.competition,
-          epreuve: actuelle.epreuve,
-          controller: widget.mancheController,
-          resultatController: widget.resultatController,
-          inscriptionController: widget.inscriptionController,
-          affichesController: null,
-          saisieDeleguee: true,
-          partages: widget.partages,
-        ),
-      ),
-    );
-    if (mounted) {
-      await _charger();
-    }
+    setState(() => _epreuveOuverteId = element.epreuve.id);
   }
 
   @override
@@ -130,7 +120,7 @@ class _EpreuvesPartageesPageState extends State<EpreuvesPartageesPage> {
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Text('Aucune épreuve partagée pour le moment.'),
             ),
-          for (final element in _epreuves)
+          for (final element in _epreuves) ...[
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
@@ -148,10 +138,26 @@ class _EpreuvesPartageesPageState extends State<EpreuvesPartageesPage> {
                     const Text('Accès à la saisie des résultats'),
                   ],
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _chargement ? null : () => _ouvrir(element),
+                trailing: Icon(
+                  _epreuveOuverteId == element.epreuve.id
+                      ? Icons.expand_less
+                      : Icons.expand_more,
+                ),
+                onTap: _chargement ? null : () => _basculer(element),
               ),
             ),
+            if (_epreuveOuverteId == element.epreuve.id)
+              SectionManchesEpreuve(
+                key: ValueKey(element.epreuve.id),
+                competition: element.competition,
+                epreuve: element.epreuve,
+                controller: widget.mancheController,
+                resultatController: widget.resultatController,
+                inscriptionController: widget.inscriptionController,
+                saisieDeleguee: true,
+                partages: widget.partages,
+              ),
+          ],
         ],
       ),
     ),

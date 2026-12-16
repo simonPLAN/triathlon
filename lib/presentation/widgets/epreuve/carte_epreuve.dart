@@ -4,10 +4,18 @@ import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/type_discipline.dart';
 
 class CarteEpreuve extends StatelessWidget {
-  const CarteEpreuve({super.key, required this.epreuve, required this.onTap});
+  const CarteEpreuve({
+    super.key,
+    required this.epreuve,
+    required this.onTap,
+    this.depliee = false,
+  });
 
   final Epreuve epreuve;
   final VoidCallback onTap;
+
+  /// Les manches de l'épreuve sont affichées sous la carte.
+  final bool depliee;
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +55,10 @@ class CarteEpreuve extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: onTap,
-                  icon: const Icon(Icons.arrow_forward),
-                  label: const Text('Voir les manches'),
+                  icon: Icon(depliee ? Icons.expand_less : Icons.expand_more),
+                  label: Text(
+                    depliee ? 'Masquer les manches' : 'Voir les manches',
+                  ),
                 ),
               ),
             ],
