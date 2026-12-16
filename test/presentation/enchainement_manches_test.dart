@@ -196,6 +196,12 @@ void main() {
       );
       if (enchaine) {
         expect(resultats.mancheChargee, 'm2');
+        // La saisie rapide (top, dossard) précède la grille des participants.
+        await tester.scrollUntilVisible(
+          find.text('Julie Martin'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Julie Martin'), findsOneWidget);
       }
       expect(find.text('Clôturer le délai ?'), findsNothing);

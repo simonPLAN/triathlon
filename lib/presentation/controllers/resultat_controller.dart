@@ -151,6 +151,7 @@ class ResultatController extends ChangeNotifier {
   Future<Resultat?> enregistrerArrivee({
     required Manche manche,
     required Athlete athlete,
+    DateTime? heureArrivee,
   }) async {
     if (_enregistrementEnCours) {
       return null;
@@ -174,6 +175,7 @@ class ResultatController extends ChangeNotifier {
       final resultat = await _enregistrerArrivee.executer(
         manche: manche,
         athlete: athlete,
+        heureArrivee: heureArrivee,
       );
 
       _resultats = [..._resultats, resultat];
