@@ -13,10 +13,13 @@ class EditionResultatsRepositorySupabase implements EditionResultatsRepository {
   Future<EditionResultats> editer(ModificationResultat modification) async {
     try {
       final data = await _client.rpc(
-        'editer_resultat_manche',
+        modification.participantEstEquipe
+            ? 'editer_resultat_equipe_manche'
+            : 'editer_resultat_manche',
         params: {
           'p_manche_id': modification.mancheId,
-          'p_athlete_id': modification.athleteId,
+          modification.participantEstEquipe ? 'p_equipe_id' : 'p_athlete_id':
+              modification.athleteId,
           'p_resultat_id': modification.resultatId,
           'p_revision': modification.revision,
           'p_statut': switch (modification.statut) {

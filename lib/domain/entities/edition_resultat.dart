@@ -15,9 +15,13 @@ class ModificationResultat {
     this.tempsMillisecondes,
     this.commentaire,
     this.accepterDepublication = false,
+    this.participantEstEquipe = false,
   });
   final String mancheId;
+
+  /// Identifiant de l'athlète, ou de l'équipe si [participantEstEquipe].
   final String athleteId;
+  final bool participantEstEquipe;
   final String? resultatId;
   final int revision;
   final StatutResultat statut;
