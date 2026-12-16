@@ -191,7 +191,7 @@ void main() {
       final enchaine = scenario.auto && scenario.suivante;
       expect(manches.departs, enchaine ? 1 : 0);
       expect(
-        find.text('Résultats - Manche ${enchaine ? 2 : 1}'),
+        find.text('Natation · manche ${enchaine ? 2 : 1}'),
         findsOneWidget,
       );
       if (enchaine) {

@@ -15,7 +15,7 @@ import '../../widgets/manche/carte_manche.dart';
 import '../../widgets/manche/erreur_manches.dart';
 import '../../widgets/manche/liste_manches_vide.dart';
 import '../../widgets/epreuve/galerie_affiches_epreuve.dart';
-import 'detail_manche_page.dart';
+import '../resultat/resultats_manche_page.dart';
 
 class ManchesPage extends StatefulWidget {
   const ManchesPage({
@@ -198,14 +198,15 @@ class _ManchesPageState extends State<ManchesPage> {
   }
 
   Future<void> _ouvrirDetail(Manche manche) async {
+    widget.resultatController.reinitialiser();
     final mancheActualisee = await Navigator.of(context).push<Manche>(
       MaterialPageRoute<Manche>(
         builder: (context) {
-          return DetailManchePage(
+          return ResultatsManchePage(
             competition: widget.competition,
             epreuve: widget.epreuve,
             manche: manche,
-            controller: _controller,
+            mancheController: _controller,
             resultatController: widget.resultatController,
             inscriptionController: widget.inscriptionController,
             saisieDeleguee: widget.saisieDeleguee,

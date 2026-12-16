@@ -6,12 +6,16 @@ import '../../../domain/entities/athlete.dart';
 import '../../../domain/entities/equipe.dart';
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/epreuve.dart';
+import '../../../domain/entities/groupe_athletes.dart';
 import '../../../domain/entities/inscription.dart';
 import '../../../domain/entities/manche.dart';
 import '../../../domain/entities/resultat.dart';
 import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
+import '../../widgets/manche/carte_pilotage_manche.dart';
+import '../../widgets/manche/configurer_equipes_dialog.dart';
+import '../../widgets/manche/configurer_participants_dialog.dart';
 import '../../widgets/resultat/compte_a_rebours_resultat.dart';
 import '../../widgets/resultat/cartes_resultat.dart';
 import '../../widgets/resultat/dialogue_correction_resultat.dart';
@@ -19,6 +23,8 @@ import '../../widgets/resultat/etats_resultats.dart';
 import '../../widgets/resultat/declarer_statut_dialog.dart';
 import '../../widgets/resultat/ajuster_temps_dialog.dart';
 
+/// Écran unique d'une manche : pilotage (participants, départ, fin,
+/// annulation), saisie des arrivées, corrections, validation et publication.
 class ResultatsManchePage extends StatefulWidget {
   const ResultatsManchePage({
     super.key,
@@ -54,6 +60,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   bool _clotureEnCours = false;
   bool _chargementDonnees = true;
   bool _clotureDemandee = false;
+  bool _configurationEnCours = false;
   List<Inscription> _inscriptionsDeleguees = const [];
   String? _erreurPartage;
 
@@ -648,6 +655,246 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     }
   }
 
+  // --- Pilotage de la manche (coach responsable) ---
+
+  Future<void> _configurer() async {
+    if (_configurationEnCours || _operationEnCours) return;
+    setState(() => _configurationEnCours = true);
+    try {
+      if (_parEquipes) {
+        await _configurerEquipes();
+        return;
+      }
+      await _inscriptionController.charger(
+        competitionId: widget.competition.id,
+      );
+      if (!mounted) return;
+      if (_inscriptionController.erreur != null) {
+        _afficherErreur(_inscriptionController.erreur!);
+        return;
+      }
+      List<GroupeAthletes> groupes = const [];
+      final gestionGroupes = _inscriptionController.groupes;
+      if (gestionGroupes != null) {
+        try {
+          groupes = await gestionGroupes.lister();
+        } catch (_) {
+          if (!mounted) return;
+          _afficherErreur('Impossible de charger les groupes d’athlètes.');
+          return;
+        }
+      }
+      if (!mounted) return;
+      final choix = await showDialog<ConfigurationParticipants>(
+        context: context,
+        builder: (_) => ConfigurerParticipantsDialog(
+          manche: _manche,
+          inscriptions: _inscriptionController.inscriptions,
+          groupes: groupes,
+          dureeParDefaut: widget.epreuve.dureeLimiteSecondes,
+        ),
+      );
+      if (choix == null || !mounted) return;
+      final modifiee = await _mancheController.configurer(
+        manche: _manche,
+        athleteIds: choix.athleteIds,
+        dureeLimiteSecondes: choix.dureeLimiteSecondes,
+      );
+      _traiterResultatAction(
+        modifiee,
+        'Participants, départs et délai enregistrés.',
+      );
+    } finally {
+      if (mounted) setState(() => _configurationEnCours = false);
+    }
+  }
+
+  /// Mode équipe : les participants de la manche sont des équipes.
+  Future<void> _configurerEquipes() async {
+    final gestion = _inscriptionController.equipes;
+    if (gestion == null) {
+      _afficherErreur('La gestion des équipes n’est pas disponible.');
+      return;
+    }
+    final equipes = await gestion
+        .lister(widget.competition.id)
+        .then<List<Equipe>?>((valeur) => valeur)
+        .catchError((Object _) => null);
+    if (!mounted) return;
+    if (equipes == null) {
+      _afficherErreur('Impossible de charger les équipes.');
+      return;
+    }
+    final choix = await showDialog<ConfigurationParticipants>(
+      context: context,
+      builder: (_) => ConfigurerEquipesDialog(
+        manche: _manche,
+        equipes: equipes,
+        dureeParDefaut: widget.epreuve.dureeLimiteSecondes,
+      ),
+    );
+    if (choix == null || !mounted) return;
+    final modifiee = await _mancheController.configurer(
+      manche: _manche,
+      athleteIds: choix.athleteIds,
+      dureeLimiteSecondes: choix.dureeLimiteSecondes,
+      parEquipes: true,
+    );
+    _traiterResultatAction(modifiee, 'Équipes, départs et délai enregistrés.');
+  }
+
+  Future<void> _demarrer() async {
+    if (_operationEnCours) return;
+    final demarree = await _mancheController.demarrer(_manche);
+    _traiterResultatAction(demarree, 'La manche a démarré.');
+  }
+
+  Future<void> _terminer() async {
+    if (_operationEnCours) return;
+    if (!_manche.premierArrive) {
+      _afficherErreur(
+        'La manche ne peut pas être terminée '
+        'avant l’enregistrement d’une arrivée.',
+      );
+      return;
+    }
+
+    final confirmation = await _confirmerAction(
+      titre: 'Terminer la manche ?',
+      message:
+          'Les arrivées restantes devront être traitées '
+          'comme hors délai si nécessaire.',
+      libelleConfirmation: 'Terminer',
+    );
+    if (!confirmation) return;
+
+    final terminee = await _mancheController.terminer(_manche);
+    if (terminee == null || !mounted) {
+      _traiterResultatAction(terminee, 'La manche est terminée.');
+      return;
+    }
+
+    _traiterResultatAction(terminee, 'La manche est terminée.');
+
+    if (!widget.competition.demarrageAutomatiqueMancheSuivante) return;
+
+    final existeUneSuivante = _mancheController.manches.any(
+      (manche) =>
+          manche.epreuveId == terminee.epreuveId &&
+          manche.numero > terminee.numero &&
+          manche.estAVenir,
+    );
+    final suivante = await _mancheController.demarrerSuivanteAutomatiquement(
+      terminee,
+    );
+    if (!mounted) return;
+
+    if (suivante != null) {
+      // Comme pour la clôture du délai : on enchaîne sur la manche suivante.
+      setState(() {
+        _manche = suivante;
+        _delaiSignaleCommeEcoule = false;
+      });
+      _resultatController.reinitialiser();
+      await _resultatController.charger(suivante.id);
+      if (mounted) _afficherMessage('La manche ${suivante.numero} a démarré.');
+    } else if (existeUneSuivante) {
+      _afficherErreur(
+        _mancheController.erreur ??
+            'La manche suivante n’a pas pu démarrer automatiquement.',
+      );
+    }
+  }
+
+  Future<void> _annuler() async {
+    if (_operationEnCours) return;
+    final confirmation = await _confirmerAction(
+      titre: 'Annuler la manche ?',
+      message: 'La manche ${_manche.numero} sera marquée comme annulée.',
+      libelleConfirmation: 'Annuler la manche',
+      actionDangereuse: true,
+    );
+    if (!confirmation) return;
+
+    final annulee = await _mancheController.annuler(_manche);
+    _traiterResultatAction(annulee, 'La manche a été annulée.');
+  }
+
+  void _traiterResultatAction(Manche? mancheActualisee, String messageSucces) {
+    if (!mounted) return;
+    if (mancheActualisee == null) {
+      _afficherErreur(
+        _mancheController.erreur ?? 'L’action n’a pas pu être effectuée.',
+      );
+      return;
+    }
+    setState(() => _manche = mancheActualisee);
+    _mancheController.remplacerLocalement(mancheActualisee);
+    _afficherMessage(messageSucces);
+  }
+
+  Future<bool> _confirmerAction({
+    required String titre,
+    required String message,
+    required String libelleConfirmation,
+    bool actionDangereuse = false,
+  }) async {
+    final couleurs = Theme.of(context).colorScheme;
+    final resultat = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(titre),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Retour'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: actionDangereuse
+                ? FilledButton.styleFrom(
+                    backgroundColor: couleurs.error,
+                    foregroundColor: couleurs.onError,
+                  )
+                : null,
+            child: Text(libelleConfirmation),
+          ),
+        ],
+      ),
+    );
+    return resultat ?? false;
+  }
+
+  String get _resumeParticipants {
+    if (!_manche.participantsDefinis) {
+      return _parEquipes
+          ? 'Équipes non configurées'
+          : 'Participants non configurés';
+    }
+    final nombre = _manche.participantsAthleteIds.length;
+    final libelle = _manche.participantsParEquipes
+        ? 'équipes affectées'
+        : 'participants affectés';
+    final delai =
+        _manche.dureeLimiteSecondes ?? widget.epreuve.dureeLimiteSecondes;
+    return '$nombre $libelle · délai $delai s';
+  }
+
+  Widget _construirePilotage() {
+    return CartePilotageManche(
+      manche: _manche,
+      resumeParticipants: _resumeParticipants,
+      actionEnCours: _operationEnCours,
+      configurationEnCours: _configurationEnCours,
+      saisieDeleguee: widget.saisieDeleguee,
+      onConfigurer: _configurer,
+      onDemarrer: _demarrer,
+      onTerminer: _terminer,
+      onAnnuler: _annuler,
+    );
+  }
+
   void _afficherMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -664,6 +911,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   bool get _operationEnCours {
     return _clotureEnCours ||
+        _configurationEnCours ||
         _chargementDonnees ||
         _resultatController.operationEnCours ||
         _inscriptionController.operationEnCours ||
@@ -710,7 +958,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Résultats - Manche ${_manche.numero}'),
+        title: Text('${widget.epreuve.nom} · manche ${_manche.numero}'),
         actions: [
           IconButton(
             tooltip: 'Actualiser',
@@ -787,7 +1035,9 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     return !DateTime.now().isBefore(heureFinDelai);
   }
 
-  Widget _construireContenu() {
+  /// État bloquant (chargement, erreur, aucun participant) à afficher sous la
+  /// carte de pilotage, ou `null` si la saisie peut s'afficher.
+  Widget? _etatBloquant() {
     if ((_resultatController.chargement ||
             _chargementDonnees ||
             (!widget.saisieDeleguee && _inscriptionController.chargement)) &&
@@ -820,6 +1070,21 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       return const AucunAthleteInscrit();
     }
 
+    return null;
+  }
+
+  Widget _construireContenu() {
+    final etatBloquant = _etatBloquant();
+    if (etatBloquant != null) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _construirePilotage(),
+          SizedBox(height: 320, child: etatBloquant),
+        ],
+      );
+    }
+
     final disponibles = _inscriptionsDisponibles;
     final resultats = _resultatController.resultats;
 
@@ -828,6 +1093,8 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          _construirePilotage(),
+          const SizedBox(height: 16),
           Text(
             'Participants à enregistrer',
             style: Theme.of(context).textTheme.titleLarge,
