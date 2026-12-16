@@ -83,23 +83,23 @@ async function fixture() {
 
     create function securite_identite_valide(p_role text default null)
     returns boolean language sql stable as $$
-      select exists(select 1 from profils p where p.id=auth.uid()
+      select exists(select 1 from public.profils p where p.id=auth.uid()
         and p.compte_id=p.id and not p.est_invite and not p.est_archive
         and (p_role is null or p.role=p_role)) $$;
     create function programme_competition_visible(p_id uuid)
     returns boolean language sql stable as $$
-      select exists(select 1 from competitions where id=p_id and coach_id=auth.uid()) $$;
+      select exists(select 1 from public.competitions where id=p_id and coach_id=auth.uid()) $$;
     create function programme_epreuve_visible(p_id uuid)
     returns boolean language sql stable as $$
-      select exists(select 1 from epreuves e where e.id=p_id
-        and programme_competition_visible(e.competition_id)) $$;
+      select exists(select 1 from public.epreuves e where e.id=p_id
+        and public.programme_competition_visible(e.competition_id)) $$;
     create function programme_epreuve_modifiable(p_id uuid)
     returns boolean language sql stable as $$
-      select exists(select 1 from epreuves e join competitions c on c.id=e.competition_id
+      select exists(select 1 from public.epreuves e join public.competitions c on c.id=e.competition_id
         where e.id=p_id and c.coach_id=auth.uid()) $$;
     create function securite_coach_competition(p_id uuid)
     returns boolean language sql stable as $$
-      select exists(select 1 from competitions where id=p_id and coach_id=auth.uid()) $$;
+      select exists(select 1 from public.competitions where id=p_id and coach_id=auth.uid()) $$;
     create function securite_profil_visible(p_profil_id uuid) returns boolean language sql stable as $$select p_profil_id=auth.uid()$$;
     create function securite_resultat_visible(p_manche_id uuid) returns boolean language sql stable as $$select false$$;
     create function securite_resultat_modifiable(p_manche_id uuid) returns boolean language sql stable as $$select false$$;
