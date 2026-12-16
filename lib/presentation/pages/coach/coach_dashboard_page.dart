@@ -86,19 +86,14 @@ class _CoachDashboardPageState extends State<CoachDashboardPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   EnteteCoach(profil: widget.profil),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
                   Text(
-                    'Votre espace de gestion',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Retrouvez vos événements et les athlètes de votre club.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
+                    'Que souhaitez-vous faire ?',
+                    style: theme.textTheme.titleMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
                   GrilleActionsCoach(
                     onVoirCompetitions: widget.onVoirCompetitions,
                     onVoirEpreuvesPartagees: widget.onVoirEpreuvesPartagees,
