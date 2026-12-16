@@ -2,7 +2,7 @@ name: Vérifications
 on:
   pull_request:
   push:
-    branches: [main, master]
+    branches: [main, master, Master]
 permissions:
   contents: read
 jobs:
