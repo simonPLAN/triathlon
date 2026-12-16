@@ -40,6 +40,10 @@ import '../application/use_cases/athlete/gerer_groupes_athletes.dart';
 import '../application/use_cases/equipe/gerer_equipes.dart';
 import '../infrastructure/repositories/supabase/equipe_repository_supabase.dart';
 import '../application/use_cases/relais/gerer_relais.dart';
+import '../application/use_cases/resultat/annuler_derniere_arrivee.dart';
+import '../application/use_cases/saisie/gerer_saisie_locale.dart';
+import '../infrastructure/repositories/supabase/annulation_arrivee_repository_supabase.dart';
+import '../infrastructure/stockage/saisie_locale_shared_preferences.dart';
 import '../infrastructure/repositories/supabase/relais_repository_supabase.dart';
 import '../infrastructure/repositories/supabase/groupe_athletes_repository_supabase.dart';
 import '../application/use_cases/competition/changer_statut_competition.dart';
@@ -197,6 +201,10 @@ TriathlonApp assemblerApplication({
     CorrigerResultat(EditionResultatsRepositorySupabase(clientSupabase)),
     MarquerAthletesHorsDelai(resultatRepository),
     relais: GererRelais(RelaisRepositorySupabase(clientSupabase)),
+    annulation: AnnulerDerniereArrivee(
+      AnnulationArriveeRepositorySupabase(clientSupabase),
+    ),
+    saisieLocale: const GererSaisieLocale(SaisieLocaleSharedPreferences()),
   );
   final profilRepository = ProfilRepositorySupabase(clientSupabase);
   return TriathlonApp(

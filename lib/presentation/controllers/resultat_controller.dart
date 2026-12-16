@@ -4,6 +4,9 @@ import '../../domain/entities/edition_resultat.dart';
 
 import '../../application/use_cases/resultat/enregistrer_arrivee.dart';
 import '../../application/use_cases/relais/gerer_relais.dart';
+import '../../application/use_cases/resultat/annuler_derniere_arrivee.dart';
+import '../../application/use_cases/saisie/gerer_saisie_locale.dart';
+import '../../domain/erreurs/connexion_indisponible.dart';
 import '../../application/use_cases/resultat/corriger_resultat.dart';
 import '../../application/use_cases/resultat/ajuster_temps_resultat.dart';
 import '../../domain/entities/statut_resultat.dart';
@@ -21,7 +24,20 @@ class ResultatController extends ChangeNotifier {
     this._corrigerResultat,
     this._marquerAthletesHorsDelai, {
     this.relais,
+    this.annulation,
+    this.saisieLocale,
   });
+
+  /// Annulation de la dernière arrivée d'une manche en cours.
+  final AnnulerDerniereArrivee? annulation;
+
+  /// Saisie gardée sur l'appareil (temps topés, arrivées à envoyer).
+  final GererSaisieLocale? saisieLocale;
+
+  /// Le dernier échec d'arrivée vient du réseau : la saisie peut être
+  /// renvoyée telle quelle.
+  bool _derniereErreurConnexion = false;
+  bool get derniereErreurConnexion => _derniereErreurConnexion;
 
   /// Saisie des passages de relais (épreuves en relais).
   final GererRelais? relais;
@@ -154,6 +170,8 @@ class ResultatController extends ChangeNotifier {
     DateTime? heureArrivee,
   }) async {
     if (_enregistrementEnCours) {
+      // Occupé : l'arrivée sera renvoyée telle quelle.
+      _derniereErreurConnexion = true;
       return null;
     }
 
@@ -169,6 +187,7 @@ class ResultatController extends ChangeNotifier {
 
     _enregistrementEnCours = true;
     _erreur = null;
+    _derniereErreurConnexion = false;
     notifyListeners();
 
     try {
@@ -183,6 +202,37 @@ class ResultatController extends ChangeNotifier {
       _trierResultats();
 
       return resultat;
+    } on ConnexionIndisponible catch (exception) {
+      _derniereErreurConnexion = true;
+      _erreur = exception.toString();
+      return null;
+    } catch (exception) {
+      _derniereErreurConnexion = false;
+      _erreur = _extraireMessageErreur(exception);
+      return null;
+    } finally {
+      _enregistrementEnCours = false;
+      notifyListeners();
+    }
+  }
+
+  /// Annule la dernière arrivée et renvoie son heure, à réattribuer.
+  Future<DateTime?> annulerDerniereArrivee({
+    required Manche manche,
+    required Resultat resultat,
+  }) async {
+    final annulation = this.annulation;
+    if (annulation == null || operationEnCours) return null;
+    _enregistrementEnCours = true;
+    _erreur = null;
+    notifyListeners();
+    try {
+      final heure = await annulation.executer(
+        manche: manche,
+        resultat: resultat,
+      );
+      _resultats = _resultats.where((r) => r.id != resultat.id).toList();
+      return heure;
     } catch (exception) {
       _erreur = _extraireMessageErreur(exception);
       return null;

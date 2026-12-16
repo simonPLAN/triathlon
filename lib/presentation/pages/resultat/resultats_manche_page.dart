@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
 
@@ -13,6 +14,7 @@ import '../../../domain/entities/groupe_athletes.dart';
 import '../../../domain/entities/inscription.dart';
 import '../../../domain/entities/manche.dart';
 import '../../../domain/entities/resultat.dart';
+import '../../../domain/entities/saisie_locale_manche.dart';
 import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
@@ -270,6 +272,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   @override
   void dispose() {
+    _relanceEnvoi?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _finGraceTops?.cancel();
     _resultatController.removeListener(_actualiser);
@@ -281,8 +284,9 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted && !_operationEnCours) {
-      _recharger();
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_envoyerFile());
+      if (!_operationEnCours) _recharger();
     }
   }
 
@@ -395,6 +399,8 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       }
       if (!mounted) return;
     }
+    await _restaurerSaisieLocale();
+    if (!mounted) return;
     if (_manche.estEnCours && _delaiEcoule) {
       _gererDelaiEcoule();
     }
@@ -500,14 +506,22 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   }
 
   /// Temps topés sur la ligne, en attente d'attribution (le plus ancien
-  /// d'abord). Ils restent sur cet appareil.
+  /// d'abord), et arrivées saisies pas encore confirmées par le serveur.
+  /// Les deux sont gardés sur l'appareil : rien n'est perdu si l'écran se
+  /// ferme ou si le réseau coupe.
   final List<DateTime> _tops = [];
+  final List<ArriveeEnAttente> _enAttente = [];
+  bool _envoiEnCours = false;
+  bool _horsLigne = false;
+  Timer? _relanceEnvoi;
   Timer? _finGraceTops;
+  String? _mancheSaisieRestauree;
 
-  /// Après la fin du délai, un temps topé avant celle-ci reste attribuable
+  /// Après la fin du délai, un temps pris avant celle-ci reste attribuable
   /// pendant ce délai de grâce (même valeur côté base).
   static const _graceTops = Duration(minutes: 5);
 
+  /// Un temps topé avant la fin du délai peut encore être attribué.
   bool get _topsAttribuables {
     if (_tops.isEmpty) return false;
     final fin = _manche.heureFinDelai;
@@ -516,19 +530,70 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
         DateTime.now().isBefore(fin.add(_graceTops));
   }
 
+  /// Saisies faites avant la fin du délai et encore à traiter : la clôture
+  /// les attend, au plus pendant le délai de grâce.
+  bool get _saisieEnSuspens {
+    final heures = [..._tops, for (final a in _enAttente) a.heureArrivee];
+    if (heures.isEmpty) return false;
+    final fin = _manche.heureFinDelai;
+    if (fin == null) return true;
+    return heures.any((h) => h.isBefore(fin)) &&
+        DateTime.now().isBefore(fin.add(_graceTops));
+  }
+
+  Future<void> _sauvegarderSaisieLocale() async {
+    final stockage = _resultatController.saisieLocale;
+    if (stockage == null) return;
+    try {
+      await stockage.ecrire(
+        _manche.id,
+        SaisieLocaleManche(tops: _tops, enAttente: _enAttente),
+      );
+    } catch (_) {
+      // Stockage local indisponible : la saisie continue en mémoire.
+    }
+  }
+
+  /// Reprend la saisie gardée sur l'appareil pour la manche affichée.
+  Future<void> _restaurerSaisieLocale() async {
+    final stockage = _resultatController.saisieLocale;
+    if (stockage == null || _mancheSaisieRestauree == _manche.id) return;
+    _mancheSaisieRestauree = _manche.id;
+    try {
+      final saisie = await stockage.lire(_manche.id);
+      if (!mounted || saisie.estVide) return;
+      setState(() {
+        _tops
+          ..clear()
+          ..addAll(saisie.tops);
+        _enAttente
+          ..clear()
+          ..addAll(saisie.enAttente);
+      });
+      unawaited(_envoyerFile());
+    } catch (_) {
+      // Rien à reprendre.
+    }
+  }
+
   void _toper() {
     if (!_manche.estEnCours || _delaiEcoule) return;
     setState(() => _tops.add(DateTime.now()));
+    unawaited(_sauvegarderSaisieLocale());
   }
 
   void _supprimerTop(int index) {
     setState(() => _tops.removeAt(index));
+    unawaited(_sauvegarderSaisieLocale());
     _cloturerSiTopsAttribues();
   }
 
-  /// Délai écoulé et plus aucun temps à attribuer : la clôture reprend.
+  /// Délai écoulé et plus rien à attribuer ni à envoyer : la clôture reprend.
   void _cloturerSiTopsAttribues() {
-    if (_tops.isEmpty && _manche.estEnCours && _delaiEcoule) {
+    if (_tops.isEmpty &&
+        _enAttente.isEmpty &&
+        _manche.estEnCours &&
+        _delaiEcoule) {
       _gererDelaiEcoule();
     }
   }
@@ -541,11 +606,12 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       final dejaArrive = _inscriptions.any(
         (i) =>
             i.numeroDossard == numero &&
-            _resultatController.possedeResultatPour(i.athlete.id),
+            (_resultatController.possedeResultatPour(i.athlete.id) ||
+                _enAttente.any((a) => a.participantId == i.athlete.id)),
       );
       _afficherErreur(
         dejaArrive
-            ? 'Le dossard $numero a déjà un résultat.'
+            ? 'Le dossard $numero est déjà arrivé.'
             : 'Aucun participant de la manche avec le dossard $numero.',
       );
       return;
@@ -553,8 +619,11 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     await _enregistrerArrivee(inscription.athlete);
   }
 
+  /// Enregistre l'arrivée sur l'appareil (avec le plus ancien temps topé, ou
+  /// maintenant), puis l'envoie. Les envois partent dans l'ordre de saisie,
+  /// ce qui garde les places justes même après une coupure réseau.
   Future<void> _enregistrerArrivee(Athlete athlete) async {
-    if (_operationEnCours) {
+    if (_clotureEnCours || _configurationEnCours || _chargementDonnees) {
       return;
     }
 
@@ -571,12 +640,85 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       return;
     }
 
-    // Un temps topé en attente est attribué à ce participant.
-    final heureArrivee = _tops.isEmpty ? null : _tops.first;
+    if (_enAttente.any((a) => a.participantId == athlete.id)) return;
+
+    setState(() {
+      final heure = _tops.isEmpty ? DateTime.now() : _tops.removeAt(0);
+      _enAttente.add(
+        ArriveeEnAttente(
+          participantId: athlete.id,
+          nom: athlete.nomComplet,
+          estEquipe: athlete.estEquipe,
+          heureArrivee: heure,
+        ),
+      );
+    });
+    HapticFeedback.selectionClick();
+    await _sauvegarderSaisieLocale();
+    await _envoyerFile();
+  }
+
+  /// Envoie les arrivées en attente, une à une et dans l'ordre. Sans réseau,
+  /// un nouvel essai part toutes les 5 secondes et au retour dans l'app.
+  Future<void> _envoyerFile() async {
+    if (_envoiEnCours) return;
+    _envoiEnCours = true;
+    _relanceEnvoi?.cancel();
+    try {
+      while (mounted && _enAttente.isNotEmpty) {
+        if (!_manche.estEnCours) {
+          final noms = _enAttente.map((a) => a.nom).join(', ');
+          setState(_enAttente.clear);
+          await _sauvegarderSaisieLocale();
+          _afficherErreur(
+            'Manche terminée avant l’envoi de : $noms. '
+            'Saisis ces arrivées en correction manuelle.',
+          );
+          break;
+        }
+        final arrivee = _enAttente.first;
+        final resultat = await _envoyerArrivee(arrivee);
+        if (!mounted) return;
+        if (resultat == null && _resultatController.derniereErreurConnexion) {
+          setState(() => _horsLigne = true);
+          _relanceEnvoi = Timer(const Duration(seconds: 5), () {
+            if (mounted) _envoyerFile();
+          });
+          break;
+        }
+        setState(() {
+          _horsLigne = false;
+          _enAttente.remove(arrivee);
+        });
+        await _sauvegarderSaisieLocale();
+        if (!mounted) return;
+        if (resultat == null) {
+          _afficherErreur(
+            '${arrivee.nom} : '
+            '${_resultatController.erreur ?? 'arrivée refusée.'}',
+          );
+        } else {
+          _signalerArrivee(arrivee.nom, resultat);
+        }
+      }
+    } finally {
+      _envoiEnCours = false;
+    }
+    if (mounted) _cloturerSiTopsAttribues();
+  }
+
+  Future<Resultat?> _envoyerArrivee(ArriveeEnAttente arrivee) async {
+    final athlete = arrivee.estEquipe
+        ? Athlete.equipe(id: arrivee.participantId, nomEquipe: arrivee.nom)
+        : _inscriptions
+                  .where((i) => i.athlete.id == arrivee.participantId)
+                  .firstOrNull
+                  ?.athlete ??
+              Athlete(id: arrivee.participantId, pseudo: arrivee.nom);
     var manchePourResultat = _manche;
 
-    // La première arrivée déclenche automatiquement
-    // le délai configuré sur l’épreuve.
+    // Anciennes manches sans participants définis : la première arrivée
+    // déclenche le délai configuré sur l'épreuve.
     if (!_manche.participantsDefinis &&
         _resultatController.resultats.isEmpty &&
         !_manche.premierArrive) {
@@ -586,63 +728,77 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
             dureeLimiteSecondes:
                 _manche.dureeLimiteSecondes ??
                 widget.epreuve.dureeLimiteSecondes,
-            heureArrivee: heureArrivee,
+            heureArrivee: arrivee.heureArrivee,
           );
-
-      if (!mounted) {
-        return;
-      }
-
-      if (mancheActualisee == null) {
-        _afficherErreur(
-          _mancheController.erreur ??
-              'La première arrivée n’a pas pu être '
-                  'enregistrée.',
-        );
-        return;
-      }
-
-      setState(() {
-        _manche = mancheActualisee;
-      });
-
+      if (!mounted || mancheActualisee == null) return null;
+      setState(() => _manche = mancheActualisee);
       manchePourResultat = mancheActualisee;
     }
 
     final resultat = await _resultatController.enregistrerArrivee(
       manche: manchePourResultat,
       athlete: athlete,
-      heureArrivee: heureArrivee,
+      heureArrivee: arrivee.heureArrivee,
     );
-
-    if (!mounted) {
-      return;
+    if (resultat != null && _manche.participantsDefinis && mounted) {
+      // La première arrivée fixe la fin du délai côté serveur.
+      await _mancheController.charger(widget.epreuve.id);
+      if (mounted) {
+        for (final manche in _mancheController.manches) {
+          if (manche.id == _manche.id) setState(() => _manche = manche);
+        }
+      }
     }
+    return resultat;
+  }
 
-    if (resultat == null) {
+  void _signalerArrivee(String nom, Resultat resultat) {
+    final annulable = _resultatController.annulation != null;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '$nom est classé ${_libellePosition(resultat.position)} '
+            'avec ${resultat.points} point(s).',
+          ),
+          action: annulable
+              ? SnackBarAction(
+                  label: 'Annuler',
+                  onPressed: () => _annulerArrivee(resultat),
+                )
+              : null,
+        ),
+      );
+  }
+
+  /// Annule la dernière arrivée (mauvais participant) : son temps revient en
+  /// tête des temps topés, pour être attribué au bon participant.
+  Future<void> _annulerArrivee(Resultat resultat) async {
+    final heure = await _resultatController.annulerDerniereArrivee(
+      manche: _manche,
+      resultat: resultat,
+    );
+    if (!mounted) return;
+    if (heure == null) {
       _afficherErreur(
-        _resultatController.erreur ?? 'L’arrivée n’a pas pu être enregistrée.',
+        _resultatController.erreur ?? 'L’arrivée n’a pas pu être annulée.',
       );
       return;
     }
-
-    if (heureArrivee != null) {
-      setState(() => _tops.remove(heureArrivee));
-      _cloturerSiTopsAttribues();
+    setState(
+      () => _tops
+        ..add(heure)
+        ..sort(),
+    );
+    await _sauvegarderSaisieLocale();
+    await _mancheController.charger(widget.epreuve.id);
+    if (!mounted) return;
+    for (final manche in _mancheController.manches) {
+      if (manche.id == _manche.id) setState(() => _manche = manche);
     }
-
-    if (_manche.participantsDefinis) {
-      await _mancheController.charger(widget.epreuve.id);
-      if (!mounted) return;
-      for (final manche in _mancheController.manches) {
-        if (manche.id == _manche.id) setState(() => _manche = manche);
-      }
-    }
-
     _afficherMessage(
-      '${athlete.nomComplet} est classé '
-      '${_libellePosition(resultat.position)} '
-      'avec ${resultat.points} point(s).',
+      'Arrivée annulée : son temps est à attribuer au bon participant.',
     );
   }
 
@@ -1118,6 +1274,10 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     );
   }
 
+  /// Saisie des arrivées impossible (les envois réseau ne la bloquent pas).
+  bool get _saisieBloquee =>
+      _clotureEnCours || _configurationEnCours || _chargementDonnees;
+
   bool get _operationEnCours {
     return _clotureEnCours ||
         _saisieRelaisEnCours ||
@@ -1131,7 +1291,8 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   List<Inscription> get _inscriptionsDisponibles {
     final inscriptions = _inscriptions.where((inscription) {
       return _manche.contientParticipant(inscription.athlete.id) &&
-          !_resultatController.possedeResultatPour(inscription.athlete.id);
+          !_resultatController.possedeResultatPour(inscription.athlete.id) &&
+          !_enAttente.any((a) => a.participantId == inscription.athlete.id);
     }).toList();
 
     inscriptions.sort((a, b) {
@@ -1221,21 +1382,32 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       return;
     }
 
-    // Des temps topés avant la fin du délai restent à attribuer : la clôture
-    // attend qu'ils le soient, au plus jusqu'à la fin du délai de grâce.
+    // Des temps pris avant la fin du délai restent à attribuer ou à envoyer :
+    // la clôture les attend, au plus jusqu'à la fin du délai de grâce.
     final fin = _manche.heureFinDelai;
-    if (_topsAttribuables && fin != null) {
+    if (_saisieEnSuspens && fin != null) {
       _finGraceTops?.cancel();
       _finGraceTops = Timer(fin.add(_graceTops).difference(DateTime.now()), () {
-        if (!mounted) return;
-        setState(_tops.clear);
-        _gererDelaiEcoule();
+        if (mounted) _gererDelaiEcoule();
       });
       setState(() {});
       return;
     }
     _finGraceTops?.cancel();
-    if (_tops.isNotEmpty) setState(_tops.clear);
+    if (_tops.isNotEmpty || _enAttente.isNotEmpty) {
+      final perdues = _enAttente.map((a) => a.nom).join(', ');
+      setState(() {
+        _tops.clear();
+        _enAttente.clear();
+      });
+      unawaited(_sauvegarderSaisieLocale());
+      if (perdues.isNotEmpty) {
+        _afficherErreur(
+          'Délai de grâce écoulé sans envoi pour : $perdues. '
+          'Saisis ces arrivées en correction manuelle.',
+        );
+      }
+    }
 
     setState(() {
       _delaiSignaleCommeEcoule = true;
@@ -1334,13 +1506,41 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
                 : 'La manche doit être en cours pour saisir une arrivée.',
           ),
           const SizedBox(height: 12),
+          if (_enAttente.isNotEmpty) ...[
+            Card(
+              key: const Key('arrivees-en-attente'),
+              color: _horsLigne
+                  ? Theme.of(context).colorScheme.errorContainer
+                  : Theme.of(context).colorScheme.secondaryContainer,
+              child: ListTile(
+                leading: Icon(
+                  _horsLigne ? Icons.cloud_off : Icons.cloud_upload_outlined,
+                ),
+                title: Text(
+                  '${_enAttente.length} arrivée(s) en attente d’envoi',
+                ),
+                subtitle: Text(
+                  [
+                    _enAttente.map((a) => a.nom).join(', '),
+                    if (_horsLigne) 'Réseau indisponible : gardées sur l’appareil, nouvel essai automatique.',
+                  ].join('\n'),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Réessayer maintenant',
+                  onPressed: _envoyerFile,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (!_relais && _manche.estEnCours && disponibles.isNotEmpty) ...[
             SaisieRapideArrivees(
               tops: List.unmodifiable(_tops),
               heureDepart: _manche.heureDepart,
               topActif: !_delaiEcoule,
               attributionActive:
-                  (!_delaiEcoule || _topsAttribuables) && !_operationEnCours,
+                  (!_delaiEcoule || _topsAttribuables) && !_saisieBloquee,
               dossardDisponible: !_parEquipes,
               onTop: _toper,
               onSupprimerTop: _supprimerTop,
@@ -1395,7 +1595,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
                         active:
                             _manche.estEnCours &&
                             (!_delaiEcoule || _topsAttribuables) &&
-                            !_operationEnCours,
+                            !_saisieBloquee,
                         onTap: () => _enregistrerArrivee(inscription.athlete),
                       ),
                     );
