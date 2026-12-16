@@ -37,7 +37,7 @@ class ManchesFake extends ChangeNotifier implements MancheController {
   }
 
   @override
-  Future<Manche?> demarrer(Manche m) async {
+  Future<Manche?> demarrer(Manche m, {int? dureeContreLaMontreSecondes}) async {
     departs++;
     final demarree = m.demarrer(heure: DateTime.now());
     manches = manches.map((x) => x.id == m.id ? demarree : x).toList();

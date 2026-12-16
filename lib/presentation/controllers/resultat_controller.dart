@@ -11,6 +11,7 @@ import '../../application/use_cases/resultat/marquer_athletes_hors_delai.dart';
 import '../../domain/entities/athlete.dart';
 import '../../domain/entities/manche.dart';
 import '../../domain/entities/resultat.dart';
+import '../../domain/services/elimination_contre_la_montre.dart';
 
 class ResultatController extends ChangeNotifier {
   ResultatController(
@@ -54,6 +55,19 @@ class ResultatController extends ChangeNotifier {
   bool get estVide => _resultats.isEmpty;
 
   String? get erreur => _erreur;
+
+  /// Contre la montre avec élimination : identifiants des participants
+  /// éliminés lors des [manchesPrecedentes]. Ne modifie pas l'état affiché.
+  Future<Set<String>> participantsElimines(
+    Iterable<Manche> manchesPrecedentes,
+  ) async {
+    final resultats = await Future.wait(
+      manchesPrecedentes.map((m) => _listerResultatsManche.executer(m.id)),
+    );
+    return EliminationContreLaMontre.participantsElimines(
+      resultats.expand((liste) => liste),
+    );
+  }
 
   Future<void> charger(String mancheId) async {
     if (_chargement) {

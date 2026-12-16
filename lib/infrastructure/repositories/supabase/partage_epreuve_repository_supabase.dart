@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'conversion_chrono_epreuve.dart';
 import '../../../domain/entities/athlete.dart';
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/inscription.dart';
@@ -106,6 +107,9 @@ class PartageEpreuveRepositorySupabase implements PartageEpreuveRepository {
               dateModification: DateTime.parse(
                 e['date_modification'] as String,
               ),
+              modeChrono: ConversionChronoEpreuve.mode(e),
+              tempsManchesSecondes: ConversionChronoEpreuve.temps(e),
+              eliminationHorsTemps: ConversionChronoEpreuve.elimination(e),
             ),
             competition: Competition(
               id: c['id'] as String,

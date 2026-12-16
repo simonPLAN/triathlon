@@ -13,6 +13,7 @@ import '../../../domain/entities/resultat.dart';
 import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
+import '../../formatters/duree_manche.dart';
 import '../../widgets/manche/carte_pilotage_manche.dart';
 import '../../widgets/manche/configurer_equipes_dialog.dart';
 import '../../widgets/manche/configurer_participants_dialog.dart';
@@ -684,14 +685,17 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
           return;
         }
       }
-      if (!mounted) return;
+      final elimines = await _chargerElimines();
+      if (elimines == null || !mounted) return;
       final choix = await showDialog<ConfigurationParticipants>(
         context: context,
         builder: (_) => ConfigurerParticipantsDialog(
           manche: _manche,
-          inscriptions: _inscriptionController.inscriptions,
+          inscriptions: _inscriptionController.inscriptions
+              .where((i) => !elimines.contains(i.athlete.id))
+              .toList(),
           groupes: groupes,
-          dureeParDefaut: widget.epreuve.dureeLimiteSecondes,
+          dureeParDefaut: widget.epreuve.dureePourManche(_manche.numero),
         ),
       );
       if (choix == null || !mounted) return;
@@ -725,12 +729,14 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       _afficherErreur('Impossible de charger les équipes.');
       return;
     }
+    final elimines = await _chargerElimines();
+    if (elimines == null || !mounted) return;
     final choix = await showDialog<ConfigurationParticipants>(
       context: context,
       builder: (_) => ConfigurerEquipesDialog(
         manche: _manche,
-        equipes: equipes,
-        dureeParDefaut: widget.epreuve.dureeLimiteSecondes,
+        equipes: equipes.where((e) => !elimines.contains(e.id)).toList(),
+        dureeParDefaut: widget.epreuve.dureePourManche(_manche.numero),
       ),
     );
     if (choix == null || !mounted) return;
@@ -743,9 +749,35 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     _traiterResultatAction(modifiee, 'Équipes, départs et délai enregistrés.');
   }
 
+  /// Contre la montre avec élimination : participants à retirer de cette
+  /// manche. Ensemble vide sinon ; `null` si le chargement a échoué.
+  Future<Set<String>?> _chargerElimines() async {
+    if (!widget.epreuve.estContreLaMontre ||
+        !widget.epreuve.eliminationHorsTemps) {
+      return const {};
+    }
+    final precedentes = _mancheController.manches.where(
+      (m) => m.epreuveId == widget.epreuve.id && m.numero < _manche.numero,
+    );
+    try {
+      return await _resultatController.participantsElimines(precedentes);
+    } catch (_) {
+      if (mounted) {
+        _afficherErreur('Impossible de vérifier les participants éliminés.');
+      }
+      return null;
+    }
+  }
+
   Future<void> _demarrer() async {
     if (_operationEnCours) return;
-    final demarree = await _mancheController.demarrer(_manche);
+    final demarree = await _mancheController.demarrer(
+      _manche,
+      dureeContreLaMontreSecondes: widget.epreuve.estContreLaMontre
+          ? _manche.dureeLimiteSecondes ??
+                widget.epreuve.dureePourManche(_manche.numero)
+          : null,
+    );
     _traiterResultatAction(demarree, 'La manche a démarré.');
   }
 
@@ -867,18 +899,23 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   }
 
   String get _resumeParticipants {
+    final duree =
+        _manche.dureeLimiteSecondes ??
+        widget.epreuve.dureePourManche(_manche.numero);
+    final temps = widget.epreuve.estContreLaMontre
+        ? 'contre la montre ${DureeManche.formater(duree)}'
+        : 'délai $duree s';
     if (!_manche.participantsDefinis) {
-      return _parEquipes
+      final nonConfigures = _parEquipes
           ? 'Équipes non configurées'
           : 'Participants non configurés';
+      return '$nonConfigures · $temps';
     }
     final nombre = _manche.participantsAthleteIds.length;
     final libelle = _manche.participantsParEquipes
         ? 'équipes affectées'
         : 'participants affectés';
-    final delai =
-        _manche.dureeLimiteSecondes ?? widget.epreuve.dureeLimiteSecondes;
-    return '$nombre $libelle · délai $delai s';
+    return '$nombre $libelle · $temps';
   }
 
   Widget _construirePilotage() {

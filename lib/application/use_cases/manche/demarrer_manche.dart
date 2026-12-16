@@ -6,13 +6,18 @@ class DemarrerManche {
 
   final MancheRepository _mancheRepository;
 
-  Future<Manche> executer(Manche manche, {DateTime? heureDepart}) {
+  Future<Manche> executer(
+    Manche manche, {
+    DateTime? heureDepart,
+    int? dureeContreLaMontreSecondes,
+  }) {
     if (manche.id.trim().isEmpty) {
       throw ArgumentError('L’identifiant de la manche est obligatoire.');
     }
 
     final mancheDemarree = manche.demarrer(
       heure: heureDepart ?? DateTime.now(),
+      dureeContreLaMontreSecondes: dureeContreLaMontreSecondes,
     );
 
     return _mancheRepository.modifier(mancheDemarree);
