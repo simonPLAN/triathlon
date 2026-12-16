@@ -40,12 +40,15 @@ class ConfigurationMancheRepositorySupabase
     required String athleteId,
     required StatutResultat statut,
     required String motif,
+    bool participantEstEquipe = false,
   }) async {
     await _client.rpc(
-      'declarer_statut_participant',
+      participantEstEquipe
+          ? 'declarer_statut_equipe'
+          : 'declarer_statut_participant',
       params: {
         'p_manche_id': mancheId,
-        'p_athlete_id': athleteId,
+        participantEstEquipe ? 'p_equipe_id' : 'p_athlete_id': athleteId,
         'p_statut': statut == StatutResultat.abandon
             ? 'abandon'
             : 'disqualifie',
@@ -59,12 +62,15 @@ class ConfigurationMancheRepositorySupabase
     required String mancheId,
     required List<String> athleteIds,
     required int dureeLimiteSecondes,
+    bool parEquipes = false,
   }) async {
     await _client.rpc(
-      'configurer_participants_manche',
+      parEquipes
+          ? 'configurer_equipes_manche'
+          : 'configurer_participants_manche',
       params: {
         'p_manche_id': mancheId,
-        'p_athlete_ids': athleteIds,
+        parEquipes ? 'p_equipe_ids' : 'p_athlete_ids': athleteIds,
         'p_duree_limite_secondes': dureeLimiteSecondes,
       },
     );

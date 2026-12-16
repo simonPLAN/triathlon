@@ -16,6 +16,7 @@ class ResultatRepositorySupabase implements ResultatRepository {
     id,
     manche_id,
     athlete_id,
+    equipe_id,
     position,
     points,
     heure_arrivee,
@@ -29,6 +30,10 @@ class ResultatRepositorySupabase implements ResultatRepository {
     profils!resultats_athlete_id_fkey (
       id,
       pseudo
+    ),
+    equipes!resultats_equipe_id_fkey (
+      id,
+      nom
     )
   ''';
 
@@ -79,7 +84,8 @@ class ResultatRepositorySupabase implements ResultatRepository {
           .from(_nomTable)
           .select(_selectionComplete)
           .eq('manche_id', mancheIdNettoye)
-          .eq('athlete_id', athleteIdNettoye)
+          // L'identifiant peut être celui d'un athlète ou d'une équipe.
+          .or('athlete_id.eq.$athleteIdNettoye,equipe_id.eq.$athleteIdNettoye')
           .maybeSingle();
 
       if (donnees == null) {
@@ -100,11 +106,14 @@ class ResultatRepositorySupabase implements ResultatRepository {
     try {
       final Map<String, dynamic> donnees;
       if (resultat.estArrive) {
+        final parEquipe = resultat.athlete.estEquipe;
         final reponse = await _client.rpc(
-          'enregistrer_arrivee_atomique',
+          parEquipe
+              ? 'enregistrer_arrivee_equipe_atomique'
+              : 'enregistrer_arrivee_atomique',
           params: {
             'p_manche_id': resultat.mancheId,
-            'p_athlete_id': resultat.athlete.id,
+            parEquipe ? 'p_equipe_id' : 'p_athlete_id': resultat.athlete.id,
             'p_heure_arrivee': resultat.heureArrivee?.toUtc().toIso8601String(),
           },
         );
@@ -207,7 +216,8 @@ class ResultatRepositorySupabase implements ResultatRepository {
   Map<String, dynamic> _convertirPourCreation(Resultat resultat) {
     return {
       'manche_id': resultat.mancheId,
-      'athlete_id': resultat.athlete.id,
+      'athlete_id': resultat.athlete.estEquipe ? null : resultat.athlete.id,
+      'equipe_id': resultat.athlete.estEquipe ? resultat.athlete.id : null,
       'position': resultat.position,
       'points': resultat.points,
       'heure_arrivee': resultat.heureArrivee?.toUtc().toIso8601String(),
@@ -273,6 +283,11 @@ class ResultatRepositorySupabase implements ResultatRepository {
     final details = '${exception.message} ${exception.details}'.toLowerCase();
 
     if (exception.code == '23505') {
+      if (details.contains('equipe_id')) {
+        return 'Un résultat existe déjà pour cette équipe '
+            'dans cette manche.';
+      }
+
       if (details.contains('athlete_id')) {
         return 'Un résultat existe déjà pour cet athlète '
             'dans cette manche.';

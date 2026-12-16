@@ -54,6 +54,7 @@ class MancheController extends ChangeNotifier {
     required String athleteId,
     required StatutResultat statut,
     required String motif,
+    bool participantEstEquipe = false,
   }) {
     final repository = configurationRepository;
     if (repository is! CycleMancheRepository) return Future.value(null);
@@ -70,6 +71,7 @@ class MancheController extends ChangeNotifier {
         athleteId: athleteId,
         statut: statut,
         motif: motif.trim(),
+        participantEstEquipe: participantEstEquipe,
       );
       return manche;
     });
@@ -79,6 +81,7 @@ class MancheController extends ChangeNotifier {
     required Manche manche,
     required List<String> athleteIds,
     required int dureeLimiteSecondes,
+    bool parEquipes = false,
   }) {
     final repository = configurationRepository;
     if (repository == null) {
@@ -91,6 +94,7 @@ class MancheController extends ChangeNotifier {
         manche: manche,
         athleteIds: athleteIds,
         dureeLimiteSecondes: dureeLimiteSecondes,
+        parEquipes: parEquipes,
       ),
     );
   }
@@ -124,6 +128,7 @@ class MancheController extends ChangeNotifier {
         manche: suivante,
         athleteIds: mancheTerminee.participantsAthleteIds,
         dureeLimiteSecondes: mancheTerminee.dureeLimiteSecondes!,
+        parEquipes: mancheTerminee.participantsParEquipes,
       );
       if (configuree == null) {
         return null;

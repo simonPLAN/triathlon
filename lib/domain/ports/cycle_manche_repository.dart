@@ -11,5 +11,8 @@ abstract interface class CycleMancheRepository {
     required String athleteId,
     required StatutResultat statut,
     required String motif,
+
+    /// Mode équipe : [athleteId] est alors l'identifiant d'une équipe.
+    bool participantEstEquipe = false,
   });
 }

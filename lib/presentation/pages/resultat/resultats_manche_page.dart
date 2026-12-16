@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
 
 import '../../../domain/entities/athlete.dart';
+import '../../../domain/entities/equipe.dart';
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/inscription.dart';
@@ -64,9 +65,38 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     return widget.inscriptionController;
   }
 
-  List<Inscription> get _inscriptions => widget.saisieDeleguee
-      ? _inscriptionsDeleguees
-      : _inscriptionController.inscriptions;
+  /// Mode équipe : chaque équipe est un participant, présenté comme une
+  /// inscription dont « l'athlète » est l'équipe.
+  List<Equipe> _equipes = const [];
+
+  bool get _parEquipes => widget.competition.estParEquipes;
+
+  List<Inscription> get _inscriptions {
+    if (_parEquipes) {
+      return [
+        for (final equipe in _equipes)
+          Inscription(
+            id: equipe.id,
+            competitionId: equipe.competitionId,
+            athlete: Athlete.equipe(id: equipe.id, nomEquipe: equipe.nom),
+            dateInscription: DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+      ];
+    }
+    return widget.saisieDeleguee
+        ? _inscriptionsDeleguees
+        : _inscriptionController.inscriptions;
+  }
+
+  /// Les corrections manuelles reposent encore sur les athlètes : elles ne
+  /// sont pas proposées pour un classement par équipes.
+  bool _correctionsIndisponibles() {
+    if (!_parEquipes) return false;
+    _afficherErreur(
+      'La correction manuelle n’est pas encore disponible en mode équipe.',
+    );
+    return true;
+  }
 
   MancheController get _mancheController {
     return widget.mancheController;
@@ -264,7 +294,25 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       _resultatController.charger(_manche.id),
       _mancheController.charger(widget.epreuve.id),
     ];
-    if (widget.saisieDeleguee) {
+    if (_parEquipes) {
+      final gestion = _inscriptionController.equipes;
+      if (widget.saisieDeleguee || gestion == null) {
+        _erreurPartage = widget.saisieDeleguee
+            ? 'La saisie déléguée n’est pas encore disponible en mode équipe.'
+            : 'La gestion des équipes n’est pas disponible.';
+      } else {
+        operations.add(
+          gestion
+              .lister(widget.competition.id)
+              .then((equipes) {
+                _equipes = equipes;
+              })
+              .catchError((Object _) {
+                _erreurPartage = 'Impossible de charger les équipes.';
+              }),
+        );
+      }
+    } else if (widget.saisieDeleguee) {
       final partages = widget.partages;
       if (partages == null) {
         _erreurPartage = 'Accès délégué indisponible.';
@@ -427,6 +475,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     final confirmation = await _mancheController.declarerStatut(
       manche: _manche,
       athleteId: choix.athleteId,
+      participantEstEquipe: _parEquipes,
       statut: choix.statut,
       motif: choix.motif,
     );
@@ -441,6 +490,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   Future<void> _saisirManuellement() async {
     if (_operationEnCours || !_manche.estTerminee) return;
+    if (_correctionsIndisponibles()) return;
     final athlete = await showDialog<Athlete>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -467,6 +517,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   Future<void> _editerResultat(Athlete athlete, {Resultat? resultat}) async {
     if (_operationEnCours || !_manche.estTerminee) return;
+    if (_correctionsIndisponibles()) return;
     final mancheId = _manche.id;
     final correction = await showDialog<CorrectionResultat>(
       context: context,
