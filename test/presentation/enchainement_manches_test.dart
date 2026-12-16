@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:triathlon/application/use_cases/resultat/annuler_derniere_arrivee.dart';
+import 'package:triathlon/application/use_cases/saisie/gerer_saisie_locale.dart';
 import 'package:triathlon/domain/entities/athlete.dart';
 import 'package:triathlon/domain/entities/competition.dart';
 import 'package:triathlon/domain/entities/epreuve.dart';
@@ -92,6 +94,10 @@ class ResultatsFake extends ChangeNotifier implements ResultatController {
   List<Resultat> get resultats => [];
   @override
   bool possedeResultatPour(String id) => false;
+  @override
+  GererSaisieLocale? get saisieLocale => null;
+  @override
+  AnnulerDerniereArrivee? get annulation => null;
   @override
   Future<void> charger(String id) async {
     mancheChargee = id;

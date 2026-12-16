@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class CompteAReboursResultat extends StatefulWidget {
   const CompteAReboursResultat({
@@ -22,6 +23,7 @@ class _CompteAReboursResultatState extends State<CompteAReboursResultat> {
   Timer? _timer;
   Duration _tempsRestant = Duration.zero;
   bool _notificationEnvoyee = false;
+  int? _derniereSecondeSignalee;
 
   @override
   void initState() {
@@ -40,6 +42,7 @@ class _CompteAReboursResultatState extends State<CompteAReboursResultat> {
 
     if (oldWidget.heureFinDelai != widget.heureFinDelai) {
       _notificationEnvoyee = false;
+      _derniereSecondeSignalee = null;
       _mettreAJourTemps();
     }
   }
@@ -54,6 +57,17 @@ class _CompteAReboursResultatState extends State<CompteAReboursResultat> {
     final difference = widget.heureFinDelai.difference(DateTime.now());
 
     final tempsRestant = difference.isNegative ? Duration.zero : difference;
+
+    // Vibration à chacune des 10 dernières secondes, plus forte à zéro.
+    final secondes = (tempsRestant.inMilliseconds / 1000).ceil();
+    if (secondes != _derniereSecondeSignalee && secondes <= 10) {
+      _derniereSecondeSignalee = secondes;
+      if (secondes == 0) {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.selectionClick();
+      }
+    }
 
     if (mounted) {
       setState(() {

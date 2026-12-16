@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../domain/erreurs/connexion_indisponible.dart';
+
 import '../../mappers/resultat_supabase_mapper.dart';
 import '../../../domain/entities/resultat.dart';
 import '../../../domain/entities/statut_resultat.dart';
@@ -60,6 +62,10 @@ class ResultatRepositorySupabase implements ResultatRepository {
         'Impossible de charger les résultats : '
         '${exception.message}',
       );
+    } on FormatException {
+      rethrow;
+    } on Exception {
+      throw const ConnexionIndisponible();
     }
   }
 
@@ -98,6 +104,10 @@ class ResultatRepositorySupabase implements ResultatRepository {
         'Impossible de vérifier le résultat : '
         '${exception.message}',
       );
+    } on FormatException {
+      rethrow;
+    } on Exception {
+      throw const ConnexionIndisponible();
     }
   }
 
@@ -129,6 +139,10 @@ class ResultatRepositorySupabase implements ResultatRepository {
       return ResultatSupabaseMapper.lire(donnees);
     } on PostgrestException catch (exception) {
       throw Exception(_traduireErreurSupabase(exception));
+    } on FormatException {
+      rethrow;
+    } on Exception {
+      throw const ConnexionIndisponible();
     }
   }
 
