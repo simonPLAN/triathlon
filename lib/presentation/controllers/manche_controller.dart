@@ -227,7 +227,9 @@ class MancheController extends ChangeNotifier {
     }
   }
 
-  Future<Manche?> demarrer(Manche manche) {
+  /// [dureeContreLaMontreSecondes] : temps de la manche en contre la montre,
+  /// décompté dès le départ.
+  Future<Manche?> demarrer(Manche manche, {int? dureeContreLaMontreSecondes}) {
     final autreMancheEnCours = _manches.any(
       (element) => element.id != manche.id && element.estEnCours,
     );
@@ -253,7 +255,12 @@ class MancheController extends ChangeNotifier {
       return Future.value(null);
     }
 
-    return _executerAction(() => _demarrerManche.executer(manche));
+    return _executerAction(
+      () => _demarrerManche.executer(
+        manche,
+        dureeContreLaMontreSecondes: dureeContreLaMontreSecondes,
+      ),
+    );
   }
 
   Future<Manche?> enregistrerPremiereArrivee({

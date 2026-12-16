@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/type_discipline.dart';
+import '../../formatters/duree_manche.dart';
 
 class CarteEpreuve extends StatelessWidget {
   const CarteEpreuve({
@@ -46,8 +47,15 @@ class CarteEpreuve extends StatelessWidget {
                   ),
                   _InformationEpreuve(
                     icone: Icons.timer_outlined,
-                    texte: _formaterDuree(epreuve.dureeLimiteSecondes),
+                    texte: epreuve.estContreLaMontre
+                        ? 'Contre la montre : ${_resumeTemps(epreuve.tempsManchesSecondes)}'
+                        : _formaterDuree(epreuve.dureeLimiteSecondes),
                   ),
+                  if (epreuve.eliminationHorsTemps)
+                    const _InformationEpreuve(
+                      icone: Icons.person_remove_outlined,
+                      texte: 'Élimination hors temps',
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -90,6 +98,13 @@ class CarteEpreuve extends StatelessWidget {
     }
 
     return '$nombreManches manches';
+  }
+
+  /// « 2:00 → 1:55 → 1:50 » ; abrégé au-delà de 4 manches.
+  String _resumeTemps(List<int> temps) {
+    if (temps.length <= 4) return temps.map(DureeManche.formater).join(' → ');
+    return '${DureeManche.formater(temps.first)} → … → '
+        '${DureeManche.formater(temps.last)}';
   }
 
   String _formaterDuree(int dureeSecondes) {

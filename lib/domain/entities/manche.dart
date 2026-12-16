@@ -84,14 +84,25 @@ class Manche {
         (!validationRequise || resultatsValides);
   }
 
-  Manche demarrer({required DateTime heure}) {
+  /// Démarre la manche.
+  ///
+  /// En contre la montre, [dureeContreLaMontreSecondes] fixe la fin du délai
+  /// dès le départ ; sinon le délai démarre à la première arrivée.
+  Manche demarrer({required DateTime heure, int? dureeContreLaMontreSecondes}) {
     if (!estAVenir) {
       throw StateError('Seule une manche à venir peut être démarrée.');
+    }
+    if (dureeContreLaMontreSecondes != null &&
+        dureeContreLaMontreSecondes <= 0) {
+      throw ArgumentError('Le temps de la manche doit être supérieur à zéro.');
     }
 
     return copierAvec(
       statut: StatutManche.enCours,
       heureDepart: heure,
+      heureFinDelai: dureeContreLaMontreSecondes == null
+          ? null
+          : heure.add(Duration(seconds: dureeContreLaMontreSecondes)),
       dateModification: DateTime.now(),
     );
   }
@@ -131,9 +142,12 @@ class Manche {
 
     return copierAvec(
       heurePremiereArrivee: heureArriveeEffective.toLocal(),
-      heureFinDelai: heureArriveeEffective.toLocal().add(
-        Duration(seconds: dureeLimiteSecondes),
-      ),
+      // Contre la montre : la fin du délai est déjà fixée par le départ.
+      heureFinDelai:
+          heureFinDelai ??
+          heureArriveeEffective.toLocal().add(
+            Duration(seconds: dureeLimiteSecondes),
+          ),
       dateModification: DateTime.now(),
     );
   }

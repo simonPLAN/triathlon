@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../domain/entities/mode_chrono_epreuve.dart';
 import '../../../domain/entities/type_discipline.dart';
 import '../../controllers/affiches_epreuve_controller.dart';
+import '../../formatters/duree_manche.dart';
 import '../../models/affiche_epreuve_en_attente.dart';
 import 'selection_affiches_epreuve.dart';
+import 'temps_manches_contre_la_montre.dart';
 
 class DonneesFormulaireEpreuve {
   const DonneesFormulaireEpreuve({
@@ -15,6 +18,9 @@ class DonneesFormulaireEpreuve {
     required this.ordre,
     required this.dureeLimiteSecondes,
     this.affiches = const [],
+    this.modeChrono = ModeChronoEpreuve.delaiApresPremier,
+    this.tempsManchesSecondes = const [],
+    this.eliminationHorsTemps = false,
   });
 
   final TypeDiscipline discipline;
@@ -24,6 +30,9 @@ class DonneesFormulaireEpreuve {
   final int ordre;
   final int dureeLimiteSecondes;
   final List<AfficheEpreuveEnAttente> affiches;
+  final ModeChronoEpreuve modeChrono;
+  final List<int> tempsManchesSecondes;
+  final bool eliminationHorsTemps;
 }
 
 class FormulaireEpreuve extends StatefulWidget {
@@ -36,6 +45,9 @@ class FormulaireEpreuve extends StatefulWidget {
     this.nombreManchesInitial = 1,
     this.ordreInitial = 1,
     this.dureeLimiteInitiale = 60,
+    this.modeChronoInitial = ModeChronoEpreuve.delaiApresPremier,
+    this.tempsManchesInitiaux = const [],
+    this.eliminationInitiale = false,
     this.enregistrementEnCours = false,
     this.champsPrincipauxActifs = true,
     this.affichesController,
@@ -48,6 +60,9 @@ class FormulaireEpreuve extends StatefulWidget {
   final int nombreManchesInitial;
   final int ordreInitial;
   final int dureeLimiteInitiale;
+  final ModeChronoEpreuve modeChronoInitial;
+  final List<int> tempsManchesInitiaux;
+  final bool eliminationInitiale;
 
   final bool enregistrementEnCours;
   final bool champsPrincipauxActifs;
@@ -74,11 +89,26 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
   late TypeDiscipline _discipline;
   List<AfficheEpreuveEnAttente> _affiches = const [];
 
+  late ModeChronoEpreuve _modeChrono;
+  late bool _elimination;
+
+  /// Contre la montre : un champ de temps par manche.
+  final List<TextEditingController> _tempsControleurs = [];
+
+  bool get _contreLaMontre => _modeChrono == ModeChronoEpreuve.contreLaMontre;
+
   @override
   void initState() {
     super.initState();
 
     _discipline = widget.disciplineInitiale;
+    _modeChrono = widget.modeChronoInitial;
+    _elimination = widget.eliminationInitiale;
+    for (final secondes in widget.tempsManchesInitiaux) {
+      _tempsControleurs.add(
+        TextEditingController(text: DureeManche.formater(secondes)),
+      );
+    }
 
     _nomController = TextEditingController(text: widget.nomInitial);
 
@@ -97,6 +127,33 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
     _dureeLimiteController = TextEditingController(
       text: widget.dureeLimiteInitiale.toString(),
     );
+
+    _synchroniserChampsTemps();
+    _nombreManchesController.addListener(() {
+      if (_synchroniserChampsTemps()) setState(() {});
+    });
+  }
+
+  /// Garde autant de champs de temps que de manches. Un champ ajouté reprend
+  /// le dernier temps saisi (ou le délai actuel). Retourne `true` si la liste
+  /// a changé.
+  bool _synchroniserChampsTemps() {
+    final nombre = int.tryParse(_nombreManchesController.text.trim());
+    if (nombre == null || nombre < 1 || nombre > 1000) return false;
+    if (nombre == _tempsControleurs.length) return false;
+    while (_tempsControleurs.length > nombre) {
+      _tempsControleurs.removeLast().dispose();
+    }
+    while (_tempsControleurs.length < nombre) {
+      final modele = _tempsControleurs.isEmpty
+          ? DureeManche.formater(
+              int.tryParse(_dureeLimiteController.text.trim()) ??
+                  widget.dureeLimiteInitiale,
+            )
+          : _tempsControleurs.last.text;
+      _tempsControleurs.add(TextEditingController(text: modele));
+    }
+    return true;
   }
 
   @override
@@ -106,6 +163,9 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
     _nombreManchesController.dispose();
     _ordreController.dispose();
     _dureeLimiteController.dispose();
+    for (final controleur in _tempsControleurs) {
+      controleur.dispose();
+    }
 
     super.dispose();
   }
@@ -119,14 +179,26 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
       return;
     }
 
+    final temps = _contreLaMontre
+        ? List<int>.unmodifiable(
+            _tempsControleurs.map((c) => DureeManche.analyser(c.text)!),
+          )
+        : const <int>[];
+
     final donnees = DonneesFormulaireEpreuve(
       discipline: _discipline,
       nom: _nomController.text.trim(),
       distanceMetres: int.parse(_distanceController.text),
       nombreManches: int.parse(_nombreManchesController.text),
       ordre: int.parse(_ordreController.text),
-      dureeLimiteSecondes: int.parse(_dureeLimiteController.text),
+      // En contre la montre, le délai de l'épreuve est le temps de la manche 1.
+      dureeLimiteSecondes: _contreLaMontre
+          ? temps.first
+          : int.parse(_dureeLimiteController.text),
       affiches: List.unmodifiable(_affiches),
+      modeChrono: _modeChrono,
+      tempsManchesSecondes: temps,
+      eliminationHorsTemps: _contreLaMontre && _elimination,
     );
 
     await widget.onValider(donnees);
@@ -269,29 +341,75 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
               return _validerEntierPositif(valeur, 'L’ordre');
             },
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _dureeLimiteController,
-            enabled: champsActifs,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onFieldSubmitted: (_) {
-              if (!desactive) {
-                _valider();
-              }
-            },
-            decoration: const InputDecoration(
-              labelText: 'Durée limite après le premier',
-              hintText: 'Exemple : 60',
-              suffixText: 'secondes',
-              prefixIcon: Icon(Icons.timer_outlined),
-              border: OutlineInputBorder(),
-            ),
-            validator: (valeur) {
-              return _validerEntierPositif(valeur, 'La durée limite');
-            },
+          const SizedBox(height: 24),
+          Text('Chronométrage', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<ModeChronoEpreuve>(
+            segments: [
+              for (final mode in ModeChronoEpreuve.values)
+                ButtonSegment(
+                  value: mode,
+                  label: Text(mode.libelle),
+                  icon: Icon(
+                    mode == ModeChronoEpreuve.contreLaMontre
+                        ? Icons.timer_outlined
+                        : Icons.flag_outlined,
+                  ),
+                ),
+            ],
+            selected: {_modeChrono},
+            onSelectionChanged: !champsActifs
+                ? null
+                : (choix) => setState(() => _modeChrono = choix.first),
           ),
+          const SizedBox(height: 8),
+          Text(
+            _modeChrono.description,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          if (_contreLaMontre) ...[
+            TempsManchesContreLaMontre(
+              controleurs: _tempsControleurs,
+              actif: champsActifs,
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _elimination,
+              onChanged: !champsActifs
+                  ? null
+                  : (valeur) => setState(() => _elimination = valeur),
+              title: const Text('Éliminer les participants hors temps'),
+              subtitle: Text(
+                _elimination
+                    ? 'Un participant hors temps, qui abandonne ou est disqualifié ne court plus les manches suivantes.'
+                    : 'Un participant hors temps marque 0 point mais court la manche suivante.',
+              ),
+            ),
+          ] else
+            TextFormField(
+              controller: _dureeLimiteController,
+              enabled: champsActifs,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onFieldSubmitted: (_) {
+                if (!desactive) {
+                  _valider();
+                }
+              },
+              decoration: const InputDecoration(
+                labelText: 'Durée limite après le premier',
+                hintText: 'Exemple : 60',
+                suffixText: 'secondes',
+                prefixIcon: Icon(Icons.timer_outlined),
+                border: OutlineInputBorder(),
+              ),
+              validator: (valeur) {
+                return _validerEntierPositif(valeur, 'La durée limite');
+              },
+            ),
           if (widget.affichesController != null) ...[
             const SizedBox(height: 24),
             SelectionAffichesEpreuve(

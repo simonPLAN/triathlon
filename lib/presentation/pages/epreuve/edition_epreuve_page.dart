@@ -80,6 +80,9 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
           nombreManches: donnees.nombreManches,
           ordre: donnees.ordre,
           dureeLimiteSecondes: donnees.dureeLimiteSecondes,
+          modeChrono: donnees.modeChrono,
+          tempsManchesSecondes: donnees.tempsManchesSecondes,
+          eliminationHorsTemps: donnees.eliminationHorsTemps,
         );
         if (!mounted) return;
         if (epreuve == null) {
@@ -130,6 +133,9 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
         nombreManches: donnees.nombreManches,
         ordre: donnees.ordre,
         dureeLimiteSecondes: donnees.dureeLimiteSecondes,
+        modeChrono: donnees.modeChrono,
+        tempsManchesSecondes: donnees.tempsManchesSecondes,
+        eliminationHorsTemps: donnees.eliminationHorsTemps,
       ),
     );
     if (!mounted) return;
@@ -244,6 +250,9 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
           nombreManchesInitial: epreuve.nombreManches,
           ordreInitial: epreuve.ordre,
           dureeLimiteInitiale: epreuve.dureeLimiteSecondes,
+          modeChronoInitial: epreuve.modeChrono,
+          tempsManchesInitiaux: epreuve.tempsManchesSecondes,
+          eliminationInitiale: epreuve.eliminationHorsTemps,
           enregistrementEnCours: _controller.operationEnCours,
           libelleBouton: 'Enregistrer les modifications',
           onValider: _modifier,

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/type_discipline.dart';
 import '../../../domain/ports/epreuve_repository.dart';
+import 'conversion_chrono_epreuve.dart';
 
 class EpreuveRepositorySupabase implements EpreuveRepository {
   EpreuveRepositorySupabase(this._client);
@@ -10,7 +11,8 @@ class EpreuveRepositorySupabase implements EpreuveRepository {
 
   static const _colonnes =
       'id,competition_id,discipline,nom,distance_metres,'
-      'nombre_manches,ordre,duree_limite_secondes,date_creation,date_modification';
+      'nombre_manches,ordre,duree_limite_secondes,date_creation,date_modification,'
+      '${ConversionChronoEpreuve.colonnes}';
 
   @override
   Future<List<Epreuve>> obtenirParCompetition(String competitionId) async {
@@ -58,6 +60,11 @@ class EpreuveRepositorySupabase implements EpreuveRepository {
       'p_nombre_manches': e.nombreManches,
       'p_ordre': e.ordre,
       'p_duree_limite_secondes': e.dureeLimiteSecondes,
+      'p_mode_chrono': e.modeChrono.valeurBase,
+      'p_temps_manches_secondes': e.estContreLaMontre
+          ? e.tempsManchesSecondes
+          : null,
+      'p_elimination_hors_temps': e.eliminationHorsTemps,
     });
     return _convertir(Map<String, dynamic>.from(data as Map));
   }
@@ -109,5 +116,8 @@ class EpreuveRepositorySupabase implements EpreuveRepository {
     dureeLimiteSecondes: m['duree_limite_secondes'] as int,
     dateCreation: DateTime.parse(m['date_creation'] as String),
     dateModification: DateTime.parse(m['date_modification'] as String),
+    modeChrono: ConversionChronoEpreuve.mode(m),
+    tempsManchesSecondes: ConversionChronoEpreuve.temps(m),
+    eliminationHorsTemps: ConversionChronoEpreuve.elimination(m),
   );
 }

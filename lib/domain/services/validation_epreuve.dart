@@ -23,5 +23,34 @@ abstract final class ValidationEpreuve {
         'Le nombre de manches doit être compris entre 1 et 1000.',
       );
     }
+    if (epreuve.estContreLaMontre) {
+      _verifierContreLaMontre(epreuve);
+    } else if (epreuve.eliminationHorsTemps) {
+      throw ArgumentError(
+        'L’élimination hors temps est réservée au contre la montre.',
+      );
+    }
   }
+
+  static void _verifierContreLaMontre(Epreuve epreuve) {
+    final temps = epreuve.tempsManchesSecondes;
+    if (temps.length != epreuve.nombreManches) {
+      throw ArgumentError(
+        'Indique un temps pour chacune des ${epreuve.nombreManches} manche(s).',
+      );
+    }
+    if (temps.any((secondes) => secondes < 1 || secondes > dureeMaximale)) {
+      throw ArgumentError(
+        'Chaque temps de manche doit être compris entre 1 s et 24 h.',
+      );
+    }
+    if (epreuve.dureeLimiteSecondes != temps.first) {
+      throw ArgumentError(
+        'Le délai de l’épreuve doit être le temps de la première manche.',
+      );
+    }
+  }
+
+  /// 24 h, comme la limite des fonctions de configuration côté base.
+  static const dureeMaximale = 86400;
 }

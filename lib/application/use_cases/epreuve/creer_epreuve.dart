@@ -1,4 +1,5 @@
 import '../../../domain/entities/epreuve.dart';
+import '../../../domain/entities/mode_chrono_epreuve.dart';
 import '../../../domain/services/validation_epreuve.dart';
 import 'verifier_competition_brouillon.dart';
 import '../../../domain/entities/type_discipline.dart';
@@ -19,6 +20,9 @@ class CreerEpreuve {
     required int nombreManches,
     required int ordre,
     required int dureeLimiteSecondes,
+    ModeChronoEpreuve modeChrono = ModeChronoEpreuve.delaiApresPremier,
+    List<int> tempsManchesSecondes = const [],
+    bool eliminationHorsTemps = false,
   }) async {
     final competitionIdNettoye = competitionId.trim();
     final nomNettoye = nom.trim();
@@ -36,6 +40,9 @@ class CreerEpreuve {
       dureeLimiteSecondes: dureeLimiteSecondes,
       dateCreation: maintenant,
       dateModification: maintenant,
+      modeChrono: modeChrono,
+      tempsManchesSecondes: List.unmodifiable(tempsManchesSecondes),
+      eliminationHorsTemps: eliminationHorsTemps,
     );
 
     ValidationEpreuve.verifier(epreuve);
