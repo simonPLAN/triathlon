@@ -100,9 +100,9 @@ async function fixture() {
     create function securite_coach_competition(p_id uuid)
     returns boolean language sql stable as $$
       select exists(select 1 from competitions where id=p_id and coach_id=auth.uid()) $$;
-    create function securite_profil_visible(p_id uuid) returns boolean language sql stable as $$select p_id=auth.uid()$$;
-    create function securite_resultat_visible(p_id uuid) returns boolean language sql stable as $$select false$$;
-    create function securite_resultat_modifiable(p_id uuid) returns boolean language sql stable as $$select false$$;
+    create function securite_profil_visible(p_profil_id uuid) returns boolean language sql stable as $$select p_profil_id=auth.uid()$$;
+    create function securite_resultat_visible(p_manche_id uuid) returns boolean language sql stable as $$select false$$;
+    create function securite_resultat_modifiable(p_manche_id uuid) returns boolean language sql stable as $$select false$$;
     create function cloturer_manche_interne(p_id uuid) returns uuid language sql as $$select p_id$$;
     create function publier_resultats_manche_base(p_id uuid,p_revision bigint)
       returns jsonb language sql as $$select '{}'::jsonb$$;
