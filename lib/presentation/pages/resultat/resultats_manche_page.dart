@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
@@ -18,6 +20,7 @@ import '../../formatters/duree_manche.dart';
 import '../../widgets/manche/carte_pilotage_manche.dart';
 import '../../widgets/manche/configurer_equipes_dialog.dart';
 import '../../widgets/manche/saisie_relais.dart';
+import '../../widgets/manche/saisie_rapide_arrivees.dart';
 import '../../widgets/manche/configurer_participants_dialog.dart';
 import '../../widgets/resultat/compte_a_rebours_resultat.dart';
 import '../../widgets/resultat/cartes_resultat.dart';
@@ -278,6 +281,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _finGraceTops?.cancel();
     _resultatController.removeListener(_actualiser);
     _inscriptionController.removeListener(_actualiser);
     _mancheController.removeListener(_actualiser);
@@ -480,6 +484,60 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     await _chargerDonnees();
   }
 
+  /// Temps topés sur la ligne, en attente d'attribution (le plus ancien
+  /// d'abord). Ils restent sur cet appareil.
+  final List<DateTime> _tops = [];
+  Timer? _finGraceTops;
+
+  /// Après la fin du délai, un temps topé avant celle-ci reste attribuable
+  /// pendant ce délai de grâce (même valeur côté base).
+  static const _graceTops = Duration(minutes: 5);
+
+  bool get _topsAttribuables {
+    if (_tops.isEmpty) return false;
+    final fin = _manche.heureFinDelai;
+    if (fin == null) return true;
+    return _tops.first.isBefore(fin) &&
+        DateTime.now().isBefore(fin.add(_graceTops));
+  }
+
+  void _toper() {
+    if (!_manche.estEnCours || _delaiEcoule) return;
+    setState(() => _tops.add(DateTime.now()));
+  }
+
+  void _supprimerTop(int index) {
+    setState(() => _tops.removeAt(index));
+    _cloturerSiTopsAttribues();
+  }
+
+  /// Délai écoulé et plus aucun temps à attribuer : la clôture reprend.
+  void _cloturerSiTopsAttribues() {
+    if (_tops.isEmpty && _manche.estEnCours && _delaiEcoule) {
+      _gererDelaiEcoule();
+    }
+  }
+
+  Future<void> _attribuerDossard(int numero) async {
+    final inscription = _inscriptionsDisponibles
+        .where((i) => i.numeroDossard == numero)
+        .firstOrNull;
+    if (inscription == null) {
+      final dejaArrive = _inscriptions.any(
+        (i) =>
+            i.numeroDossard == numero &&
+            _resultatController.possedeResultatPour(i.athlete.id),
+      );
+      _afficherErreur(
+        dejaArrive
+            ? 'Le dossard $numero a déjà un résultat.'
+            : 'Aucun participant de la manche avec le dossard $numero.',
+      );
+      return;
+    }
+    await _enregistrerArrivee(inscription.athlete);
+  }
+
   Future<void> _enregistrerArrivee(Athlete athlete) async {
     if (_operationEnCours) {
       return;
@@ -493,11 +551,13 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       return;
     }
 
-    if (_delaiEcoule) {
+    if (_delaiEcoule && !_topsAttribuables) {
       _gererDelaiEcoule();
       return;
     }
 
+    // Un temps topé en attente est attribué à ce participant.
+    final heureArrivee = _tops.isEmpty ? null : _tops.first;
     var manchePourResultat = _manche;
 
     // La première arrivée déclenche automatiquement
@@ -511,6 +571,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
             dureeLimiteSecondes:
                 _manche.dureeLimiteSecondes ??
                 widget.epreuve.dureeLimiteSecondes,
+            heureArrivee: heureArrivee,
           );
 
       if (!mounted) {
@@ -536,6 +597,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     final resultat = await _resultatController.enregistrerArrivee(
       manche: manchePourResultat,
       athlete: athlete,
+      heureArrivee: heureArrivee,
     );
 
     if (!mounted) {
@@ -547,6 +609,11 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
         _resultatController.erreur ?? 'L’arrivée n’a pas pu être enregistrée.',
       );
       return;
+    }
+
+    if (heureArrivee != null) {
+      setState(() => _tops.remove(heureArrivee));
+      _cloturerSiTopsAttribues();
     }
 
     if (_manche.participantsDefinis) {
@@ -1141,6 +1208,22 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       return;
     }
 
+    // Des temps topés avant la fin du délai restent à attribuer : la clôture
+    // attend qu'ils le soient, au plus jusqu'à la fin du délai de grâce.
+    final fin = _manche.heureFinDelai;
+    if (_topsAttribuables && fin != null) {
+      _finGraceTops?.cancel();
+      _finGraceTops = Timer(fin.add(_graceTops).difference(DateTime.now()), () {
+        if (!mounted) return;
+        setState(_tops.clear);
+        _gererDelaiEcoule();
+      });
+      setState(() {});
+      return;
+    }
+    _finGraceTops?.cancel();
+    if (_tops.isNotEmpty) setState(_tops.clear);
+
     setState(() {
       _delaiSignaleCommeEcoule = true;
     });
@@ -1238,6 +1321,20 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
                 : 'La manche doit être en cours pour saisir une arrivée.',
           ),
           const SizedBox(height: 12),
+          if (!_relais && _manche.estEnCours && disponibles.isNotEmpty) ...[
+            SaisieRapideArrivees(
+              tops: List.unmodifiable(_tops),
+              heureDepart: _manche.heureDepart,
+              topActif: !_delaiEcoule,
+              attributionActive:
+                  (!_delaiEcoule || _topsAttribuables) && !_operationEnCours,
+              dossardDisponible: !_parEquipes,
+              onTop: _toper,
+              onSupprimerTop: _supprimerTop,
+              onDossard: _attribuerDossard,
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_relais)
             SaisieRelais(
               equipes: [
@@ -1284,7 +1381,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
                         inscription: inscription,
                         active:
                             _manche.estEnCours &&
-                            !_delaiEcoule &&
+                            (!_delaiEcoule || _topsAttribuables) &&
                             !_operationEnCours,
                         onTap: () => _enregistrerArrivee(inscription.athlete),
                       ),

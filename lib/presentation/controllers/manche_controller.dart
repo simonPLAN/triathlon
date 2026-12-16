@@ -266,11 +266,13 @@ class MancheController extends ChangeNotifier {
   Future<Manche?> enregistrerPremiereArrivee({
     required Manche manche,
     required int dureeLimiteSecondes,
+    DateTime? heureArrivee,
   }) {
     return _executerAction(
       () => _enregistrerPremiereArrivee.executer(
         manche: manche,
         dureeLimiteSecondes: dureeLimiteSecondes,
+        heureArrivee: heureArrivee,
       ),
     );
   }
