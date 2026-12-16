@@ -268,7 +268,7 @@ La séparation domaine / cas d'utilisation / infrastructure / présentation exis
 - [ ] Réduire les grandes pages restantes et extraire leurs widgets et états spécialisés.
 - [x] Injecter ConsulterResultatsCompetition dans la composition de production ; lecture par les ports sans modifier les états des écrans sportifs.
 - [x] Réutiliser CalculClassementGlobal dans les deux vues, y compris pour les ex aequo.
-- [ ] Isoler puis supprimer la couche parallèle `domain/models.dart`, `infrastructure/app_repository.dart` et les anciens fichiers `presentation/*_pages.dart`, après vérification de leurs usages.
+- [x] Isoler puis supprimer la couche parallèle `domain/models.dart`, `infrastructure/app_repository.dart` et les anciens fichiers `presentation/*_pages.dart`, après vérification de leurs usages.
 - [x] Centraliser les dépendances dans lib/composition/assembler_application.dart ; main.dart ne gère que le démarrage.
 - [x] Isoler le chargement du dashboard injecté des listes partagées épreuves/manches/résultats.
 - [ ] Uniformiser les horodatages UTC à l'enregistrement et les heures locales à l'affichage ; des corrections et tests existent déjà.
