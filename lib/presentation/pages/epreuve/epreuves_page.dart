@@ -120,6 +120,7 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
         builder: (_) => EditionEpreuvePage.modification(
           epreuve: epreuve,
           controller: _controller,
+          relaisDisponibleEnModification: widget.competition.estParEquipes,
         ),
       ),
     );

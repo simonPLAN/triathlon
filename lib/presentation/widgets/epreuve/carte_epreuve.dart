@@ -56,6 +56,16 @@ class CarteEpreuve extends StatelessWidget {
                       icone: Icons.person_remove_outlined,
                       texte: 'Élimination hors temps',
                     ),
+                  if (epreuve.estClasseeAuTemps)
+                    const _InformationEpreuve(
+                      icone: Icons.more_time,
+                      texte: 'Classement au temps cumulé',
+                    ),
+                  if (epreuve.relais)
+                    const _InformationEpreuve(
+                      icone: Icons.groups_outlined,
+                      texte: 'Relais',
+                    ),
                 ],
               ),
               const SizedBox(height: 12),

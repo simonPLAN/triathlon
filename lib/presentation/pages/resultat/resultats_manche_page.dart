@@ -4,6 +4,7 @@ import '../../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
 
 import '../../../domain/entities/athlete.dart';
 import '../../../domain/entities/equipe.dart';
+import '../../../domain/entities/passage_relais.dart';
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/groupe_athletes.dart';
@@ -16,6 +17,7 @@ import '../../controllers/resultat_controller.dart';
 import '../../formatters/duree_manche.dart';
 import '../../widgets/manche/carte_pilotage_manche.dart';
 import '../../widgets/manche/configurer_equipes_dialog.dart';
+import '../../widgets/manche/saisie_relais.dart';
 import '../../widgets/manche/configurer_participants_dialog.dart';
 import '../../widgets/resultat/compte_a_rebours_resultat.dart';
 import '../../widgets/resultat/cartes_resultat.dart';
@@ -78,6 +80,14 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
   List<Equipe> _equipes = const [];
 
   bool get _parEquipes => widget.competition.estParEquipes;
+
+  /// Relais : chaque membre d'équipe termine son relais à tour de rôle.
+  bool get _relais =>
+      _parEquipes &&
+      widget.epreuve.relais &&
+      _resultatController.relais != null;
+  List<PassageRelais> _passages = const [];
+  bool _saisieRelaisEnCours = false;
 
   List<Inscription> get _inscriptions {
     if (_parEquipes) {
@@ -319,6 +329,15 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
                 _erreurPartage = 'Impossible de charger les équipes.';
               }),
         );
+        if (_relais) {
+          // Les noms des relayeurs viennent des inscriptions.
+          operations.add(
+            _inscriptionController.charger(
+              competitionId: widget.competition.id,
+            ),
+          );
+          operations.add(_chargerPassages());
+        }
       }
     } else if (widget.saisieDeleguee) {
       final partages = widget.partages;
@@ -368,6 +387,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     if (_manche.id != idAvant) {
       _resultatController.reinitialiser();
       await _resultatController.charger(_manche.id);
+      if (_relais) await _chargerPassages();
       if (widget.saisieDeleguee && widget.partages != null) {
         try {
           _inscriptionsDeleguees = await widget.partages!.listerParticipants(
@@ -381,6 +401,78 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     }
     if (_manche.estEnCours && _delaiEcoule) {
       _gererDelaiEcoule();
+    }
+  }
+
+  Future<void> _chargerPassages() async {
+    final relais = _resultatController.relais;
+    if (relais == null) return;
+    try {
+      final passages = await relais.lister(_manche.id);
+      if (mounted) setState(() => _passages = passages);
+    } catch (_) {
+      _erreurPartage = 'Impossible de charger les relais.';
+    }
+  }
+
+  Map<String, String> get _nomsRelayeurs => {
+    for (final inscription in _inscriptionController.inscriptions)
+      inscription.athlete.id: inscription.athlete.nomComplet,
+  };
+
+  Future<void> _enregistrerPassage(String athleteId) async {
+    final relais = _resultatController.relais;
+    if (relais == null || _operationEnCours) return;
+    if (!_manche.estEnCours) {
+      _afficherErreur('Les relais se saisissent pendant une manche en cours.');
+      return;
+    }
+    if (_delaiEcoule) {
+      _gererDelaiEcoule();
+      return;
+    }
+    setState(() => _saisieRelaisEnCours = true);
+    try {
+      final saisie = await relais.enregistrer(
+        mancheId: _manche.id,
+        athleteId: athleteId,
+      );
+      await _chargerPassages();
+      final nom = _nomsRelayeurs[athleteId] ?? 'Le relayeur';
+      if (saisie.equipeTerminee) {
+        await _resultatController.charger(_manche.id);
+        await _mancheController.charger(widget.epreuve.id);
+        if (!mounted) return;
+        for (final manche in _mancheController.manches) {
+          if (manche.id == _manche.id) setState(() => _manche = manche);
+        }
+        _afficherMessage(
+          '$nom termine le dernier relais : l’équipe est arrivée.',
+        );
+      } else if (mounted) {
+        _afficherMessage(
+          '$nom a terminé le relais ${saisie.passage.numeroRelais}'
+          '/${saisie.nombreRelayeurs}.',
+        );
+      }
+    } catch (erreur) {
+      _afficherErreur(erreur.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _saisieRelaisEnCours = false);
+    }
+  }
+
+  Future<void> _annulerPassage(String athleteId) async {
+    final relais = _resultatController.relais;
+    if (relais == null || _operationEnCours) return;
+    setState(() => _saisieRelaisEnCours = true);
+    try {
+      await relais.annuler(mancheId: _manche.id, athleteId: athleteId);
+      await _chargerPassages();
+    } catch (erreur) {
+      _afficherErreur(erreur.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _saisieRelaisEnCours = false);
     }
   }
 
@@ -948,6 +1040,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   bool get _operationEnCours {
     return _clotureEnCours ||
+        _saisieRelaisEnCours ||
         _configurationEnCours ||
         _chargementDonnees ||
         _resultatController.operationEnCours ||
@@ -1138,12 +1231,27 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
           ),
           const SizedBox(height: 4),
           Text(
-            _manche.estEnCours
+            _manche.estEnCours && _relais
+                ? 'Relais : touche chaque relayeur à la fin de son relais.'
+                : _manche.estEnCours
                 ? 'Appuie directement sur un participant à son arrivée.'
                 : 'La manche doit être en cours pour saisir une arrivée.',
           ),
           const SizedBox(height: 12),
-          if (disponibles.isEmpty)
+          if (_relais)
+            SaisieRelais(
+              equipes: [
+                for (final equipe in _equipes)
+                  if (disponibles.any((i) => i.athlete.id == equipe.id)) equipe,
+              ],
+              passages: _passages,
+              nomsAthletes: _nomsRelayeurs,
+              heureDepart: _manche.heureDepart,
+              active: _manche.estEnCours && !_delaiEcoule && !_operationEnCours,
+              onPassage: _enregistrerPassage,
+              onAnnuler: _annulerPassage,
+            )
+          else if (disponibles.isEmpty)
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(20),

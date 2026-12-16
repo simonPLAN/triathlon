@@ -110,6 +110,8 @@ class PartageEpreuveRepositorySupabase implements PartageEpreuveRepository {
               modeChrono: ConversionChronoEpreuve.mode(e),
               tempsManchesSecondes: ConversionChronoEpreuve.temps(e),
               eliminationHorsTemps: ConversionChronoEpreuve.elimination(e),
+              modeClassement: ConversionChronoEpreuve.classement(e),
+              relais: ConversionChronoEpreuve.relais(e),
             ),
             competition: Competition(
               id: c['id'] as String,

@@ -65,6 +65,8 @@ class EpreuveRepositorySupabase implements EpreuveRepository {
           ? e.tempsManchesSecondes
           : null,
       'p_elimination_hors_temps': e.eliminationHorsTemps,
+      'p_mode_classement': e.modeClassement.valeurBase,
+      'p_relais': e.relais,
     });
     return _convertir(Map<String, dynamic>.from(data as Map));
   }
@@ -119,5 +121,7 @@ class EpreuveRepositorySupabase implements EpreuveRepository {
     modeChrono: ConversionChronoEpreuve.mode(m),
     tempsManchesSecondes: ConversionChronoEpreuve.temps(m),
     eliminationHorsTemps: ConversionChronoEpreuve.elimination(m),
+    modeClassement: ConversionChronoEpreuve.classement(m),
+    relais: ConversionChronoEpreuve.relais(m),
   );
 }
