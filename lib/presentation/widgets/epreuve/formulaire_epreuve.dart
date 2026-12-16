@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../domain/entities/mode_chrono_epreuve.dart';
+import '../../../domain/entities/mode_classement_epreuve.dart';
 import '../../../domain/entities/type_discipline.dart';
 import '../../controllers/affiches_epreuve_controller.dart';
 import '../../formatters/duree_manche.dart';
@@ -21,6 +22,8 @@ class DonneesFormulaireEpreuve {
     this.modeChrono = ModeChronoEpreuve.delaiApresPremier,
     this.tempsManchesSecondes = const [],
     this.eliminationHorsTemps = false,
+    this.modeClassement = ModeClassementEpreuve.points,
+    this.relais = false,
   });
 
   final TypeDiscipline discipline;
@@ -33,6 +36,8 @@ class DonneesFormulaireEpreuve {
   final ModeChronoEpreuve modeChrono;
   final List<int> tempsManchesSecondes;
   final bool eliminationHorsTemps;
+  final ModeClassementEpreuve modeClassement;
+  final bool relais;
 }
 
 class FormulaireEpreuve extends StatefulWidget {
@@ -48,6 +53,9 @@ class FormulaireEpreuve extends StatefulWidget {
     this.modeChronoInitial = ModeChronoEpreuve.delaiApresPremier,
     this.tempsManchesInitiaux = const [],
     this.eliminationInitiale = false,
+    this.modeClassementInitial = ModeClassementEpreuve.points,
+    this.relaisInitial = false,
+    this.relaisDisponible = false,
     this.enregistrementEnCours = false,
     this.champsPrincipauxActifs = true,
     this.affichesController,
@@ -63,6 +71,11 @@ class FormulaireEpreuve extends StatefulWidget {
   final ModeChronoEpreuve modeChronoInitial;
   final List<int> tempsManchesInitiaux;
   final bool eliminationInitiale;
+  final ModeClassementEpreuve modeClassementInitial;
+  final bool relaisInitial;
+
+  /// Le relais n'est proposé qu'en compétition par équipes.
+  final bool relaisDisponible;
 
   final bool enregistrementEnCours;
   final bool champsPrincipauxActifs;
@@ -91,6 +104,8 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
 
   late ModeChronoEpreuve _modeChrono;
   late bool _elimination;
+  late ModeClassementEpreuve _modeClassement;
+  late bool _relais;
 
   /// Contre la montre : un champ de temps par manche.
   final List<TextEditingController> _tempsControleurs = [];
@@ -104,6 +119,8 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
     _discipline = widget.disciplineInitiale;
     _modeChrono = widget.modeChronoInitial;
     _elimination = widget.eliminationInitiale;
+    _modeClassement = widget.modeClassementInitial;
+    _relais = widget.relaisInitial;
     for (final secondes in widget.tempsManchesInitiaux) {
       _tempsControleurs.add(
         TextEditingController(text: DureeManche.formater(secondes)),
@@ -199,6 +216,8 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
       modeChrono: _modeChrono,
       tempsManchesSecondes: temps,
       eliminationHorsTemps: _contreLaMontre && _elimination,
+      modeClassement: _modeClassement,
+      relais: widget.relaisDisponible && _relais,
     );
 
     await widget.onValider(donnees);
@@ -341,6 +360,47 @@ class _FormulaireEpreuveState extends State<FormulaireEpreuve> {
               return _validerEntierPositif(valeur, 'L’ordre');
             },
           ),
+          const SizedBox(height: 24),
+          Text('Classement', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<ModeClassementEpreuve>(
+            segments: [
+              for (final mode in ModeClassementEpreuve.values)
+                ButtonSegment(
+                  value: mode,
+                  label: Text(mode.libelle),
+                  icon: Icon(
+                    mode == ModeClassementEpreuve.tempsCumule
+                        ? Icons.more_time
+                        : Icons.emoji_events_outlined,
+                  ),
+                ),
+            ],
+            selected: {_modeClassement},
+            onSelectionChanged: !champsActifs
+                ? null
+                : (choix) => setState(() => _modeClassement = choix.first),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _modeClassement.description,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (widget.relaisDisponible)
+            SwitchListTile(
+              key: const Key('interrupteur-relais'),
+              contentPadding: EdgeInsets.zero,
+              value: _relais,
+              onChanged: !champsActifs
+                  ? null
+                  : (valeur) => setState(() => _relais = valeur),
+              title: const Text('Relais'),
+              subtitle: Text(
+                _relais
+                    ? 'Chaque membre de l’équipe fait un relais à tour de rôle ; l’équipe arrive avec son dernier relayeur.'
+                    : 'Toute l’équipe court ensemble : une seule arrivée par équipe.',
+              ),
+            ),
           const SizedBox(height: 24),
           Text('Chronométrage', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),

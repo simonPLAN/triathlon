@@ -5,6 +5,7 @@ import '../../domain/entities/epreuve.dart';
 import '../../domain/entities/resultats_competition.dart';
 import '../../domain/entities/resultat_publie.dart';
 import '../../domain/services/calcul_classement_global.dart';
+import '../../domain/services/calcul_classement_temps_cumule.dart';
 import 'epreuve_controller.dart';
 import 'manche_controller.dart';
 import 'resultat_controller.dart';
@@ -38,22 +39,7 @@ class DashboardResultatsController extends ChangeNotifier {
 
   List<DashboardAthleteStanding> get classement =>
       const CalculClassementGlobal()
-          .calculer(
-            lignes.map(
-              (l) => ResultatPublie(
-                athleteId: l.resultat.athlete.id,
-                nomAthlete: l.resultat.athlete.nomComplet,
-                epreuveId: l.epreuve.id,
-                nomEpreuve: l.epreuve.nom,
-                mancheId: l.manche.id,
-                numeroManche: l.manche.numero,
-                position: l.resultat.position,
-                points: l.resultat.points,
-                statut: l.resultat.statut.name,
-                tempsMillisecondes: l.resultat.tempsTotalMillisecondes,
-              ),
-            ),
-          )
+          .calculer(lignes.map(_versResultatPublie))
           .map(
             (s) => DashboardAthleteStanding(
               athleteId: s.athleteId,
@@ -64,6 +50,36 @@ class DashboardResultatsController extends ChangeNotifier {
             ),
           )
           .toList(growable: false);
+
+  /// Épreuves classées au temps cumulé (celle du filtre, ou toutes), avec
+  /// leur classement.
+  List<ClassementTempsEpreuve> get classementsAuTemps => [
+    for (final epreuve in _epreuves)
+      if (epreuve.estClasseeAuTemps &&
+          (_filtreEpreuveId == null || epreuve.id == _filtreEpreuveId))
+        ClassementTempsEpreuve(
+          epreuve: epreuve,
+          lignes: const CalculClassementTempsCumule().calculer(
+            _lignes
+                .where((l) => l.epreuve.id == epreuve.id)
+                .map(_versResultatPublie),
+          ),
+        ),
+  ];
+
+  static ResultatPublie _versResultatPublie(DashboardResultatLine l) =>
+      ResultatPublie(
+        athleteId: l.resultat.athlete.id,
+        nomAthlete: l.resultat.athlete.nomComplet,
+        epreuveId: l.epreuve.id,
+        nomEpreuve: l.epreuve.nom,
+        mancheId: l.manche.id,
+        numeroManche: l.manche.numero,
+        position: l.resultat.position,
+        points: l.resultat.points,
+        statut: l.resultat.statut.name,
+        tempsMillisecondes: l.resultat.tempsTotalMillisecondes,
+      );
 
   Future<void> charger(String competitionId) async {
     if (_chargement || _dispose) return;
@@ -154,4 +170,10 @@ class DashboardAthleteStanding {
   });
   final String athleteId, nom;
   final int points, manches, rang;
+}
+
+class ClassementTempsEpreuve {
+  const ClassementTempsEpreuve({required this.epreuve, required this.lignes});
+  final Epreuve epreuve;
+  final List<ClassementTempsCumule> lignes;
 }

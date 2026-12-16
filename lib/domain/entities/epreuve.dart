@@ -1,3 +1,4 @@
+import 'mode_classement_epreuve.dart';
 import 'mode_chrono_epreuve.dart';
 import 'type_discipline.dart';
 
@@ -16,6 +17,8 @@ class Epreuve {
     this.modeChrono = ModeChronoEpreuve.delaiApresPremier,
     this.tempsManchesSecondes = const [],
     this.eliminationHorsTemps = false,
+    this.modeClassement = ModeClassementEpreuve.points,
+    this.relais = false,
   });
 
   final String id;
@@ -41,7 +44,16 @@ class Epreuve {
   /// manches suivantes de l'épreuve.
   final bool eliminationHorsTemps;
 
+  /// Classement de l'épreuve : aux points ou au temps cumulé.
+  final ModeClassementEpreuve modeClassement;
+
+  /// Compétition par équipes : chaque membre fait un relais à tour de rôle.
+  final bool relais;
+
   bool get estContreLaMontre => modeChrono == ModeChronoEpreuve.contreLaMontre;
+
+  bool get estClasseeAuTemps =>
+      modeClassement == ModeClassementEpreuve.tempsCumule;
 
   /// Temps limite prévu pour la manche [numero] (à partir de 1).
   ///
@@ -68,6 +80,8 @@ class Epreuve {
     ModeChronoEpreuve? modeChrono,
     List<int>? tempsManchesSecondes,
     bool? eliminationHorsTemps,
+    ModeClassementEpreuve? modeClassement,
+    bool? relais,
   }) {
     return Epreuve(
       id: id ?? this.id,
@@ -83,6 +97,8 @@ class Epreuve {
       modeChrono: modeChrono ?? this.modeChrono,
       tempsManchesSecondes: tempsManchesSecondes ?? this.tempsManchesSecondes,
       eliminationHorsTemps: eliminationHorsTemps ?? this.eliminationHorsTemps,
+      modeClassement: modeClassement ?? this.modeClassement,
+      relais: relais ?? this.relais,
     );
   }
 }

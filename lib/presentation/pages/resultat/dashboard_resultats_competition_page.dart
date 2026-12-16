@@ -12,6 +12,7 @@ import '../../controllers/dashboard_resultats_controller.dart';
 import '../../controllers/epreuve_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
+import '../../formatters/temps_resultat.dart';
 
 class DashboardResultatsCompetitionPage extends StatefulWidget {
   const DashboardResultatsCompetitionPage({
@@ -152,6 +153,10 @@ class _DashboardResultatsCompetitionPageState
                         classement: entry.value,
                       ),
                     ),
+                  for (final classement in _controller.classementsAuTemps) ...[
+                    const SizedBox(height: 24),
+                    _ClassementAuTemps(classement: classement),
+                  ],
                   const SizedBox(height: 24),
                   Text(
                     'Détail par manche',
@@ -260,4 +265,50 @@ class _ErreurDashboard extends StatelessWidget {
     message: message,
     onReessayer: onReessayer,
   );
+}
+
+class _ClassementAuTemps extends StatelessWidget {
+  const _ClassementAuTemps({required this.classement});
+
+  final ClassementTempsEpreuve classement;
+
+  @override
+  Widget build(BuildContext context) {
+    final lignes = classement.lignes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Temps cumulé — ${classement.epreuve.nom}',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Plus petit temps total sur toutes les manches. Ceux qui n’ont pas '
+          'fini chaque manche sont classés après.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        if (lignes.isEmpty)
+          const Text('Aucun temps enregistré.')
+        else
+          for (final ligne in lignes)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(child: Text('${ligne.rang}')),
+                title: Text(ligne.nom),
+                subtitle: Text(
+                  ligne.complet
+                      ? '${ligne.manchesTerminees} manche(s) terminée(s)'
+                      : '${ligne.manchesTerminees}/${ligne.manchesCourues} manche(s) terminée(s)',
+                ),
+                trailing: Text(
+                  TempsResultat.formater(ligne.tempsTotalMillisecondes),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
 }

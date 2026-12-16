@@ -8,6 +8,7 @@ import '../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
 import '../../application/use_cases/epreuve/creer_epreuve.dart';
 import '../../application/use_cases/epreuve/lister_epreuves.dart';
 import '../../domain/entities/mode_chrono_epreuve.dart';
+import '../../domain/entities/mode_classement_epreuve.dart';
 import '../../domain/entities/epreuve.dart';
 import '../../domain/entities/type_discipline.dart';
 import 'affiches_epreuve_controller.dart';
@@ -98,6 +99,8 @@ class EpreuveController extends ChangeNotifier {
     ModeChronoEpreuve modeChrono = ModeChronoEpreuve.delaiApresPremier,
     List<int> tempsManchesSecondes = const [],
     bool eliminationHorsTemps = false,
+    ModeClassementEpreuve modeClassement = ModeClassementEpreuve.points,
+    bool relais = false,
   }) async {
     if (operationEnCours) {
       return null;
@@ -119,6 +122,8 @@ class EpreuveController extends ChangeNotifier {
         modeChrono: modeChrono,
         tempsManchesSecondes: tempsManchesSecondes,
         eliminationHorsTemps: eliminationHorsTemps,
+        modeClassement: modeClassement,
+        relais: relais,
       );
 
       _epreuves = [..._epreuves, nouvelleEpreuve];

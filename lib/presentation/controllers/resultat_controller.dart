@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/entities/edition_resultat.dart';
 
 import '../../application/use_cases/resultat/enregistrer_arrivee.dart';
+import '../../application/use_cases/relais/gerer_relais.dart';
 import '../../application/use_cases/resultat/corriger_resultat.dart';
 import '../../application/use_cases/resultat/ajuster_temps_resultat.dart';
 import '../../domain/entities/statut_resultat.dart';
@@ -18,8 +19,12 @@ class ResultatController extends ChangeNotifier {
     this._listerResultatsManche,
     this._enregistrerArrivee,
     this._corrigerResultat,
-    this._marquerAthletesHorsDelai,
-  );
+    this._marquerAthletesHorsDelai, {
+    this.relais,
+  });
+
+  /// Saisie des passages de relais (épreuves en relais).
+  final GererRelais? relais;
 
   final ListerResultatsManche _listerResultatsManche;
   final EnregistrerArrivee _enregistrerArrivee;

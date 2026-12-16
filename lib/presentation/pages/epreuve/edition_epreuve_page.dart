@@ -16,12 +16,14 @@ class EditionEpreuvePage extends StatefulWidget {
     super.key,
     required Competition this.competition,
     required this.controller,
-  }) : epreuve = null;
+  }) : epreuve = null,
+       relaisDisponibleEnModification = false;
 
   const EditionEpreuvePage.modification({
     super.key,
     required Epreuve this.epreuve,
     required this.controller,
+    this.relaisDisponibleEnModification = false,
   }) : competition = null;
 
   /// Compétition de rattachement ; renseignée uniquement en création.
@@ -31,6 +33,13 @@ class EditionEpreuvePage extends StatefulWidget {
   final Epreuve? epreuve;
 
   final EpreuveController controller;
+
+  /// En modification : la compétition est par équipes.
+  final bool relaisDisponibleEnModification;
+
+  /// Le relais n'existe qu'en compétition par équipes.
+  bool get relaisDisponible =>
+      competition?.estParEquipes ?? relaisDisponibleEnModification;
 
   @override
   State<EditionEpreuvePage> createState() => _EditionEpreuvePageState();
@@ -83,6 +92,8 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
           modeChrono: donnees.modeChrono,
           tempsManchesSecondes: donnees.tempsManchesSecondes,
           eliminationHorsTemps: donnees.eliminationHorsTemps,
+          modeClassement: donnees.modeClassement,
+          relais: donnees.relais,
         );
         if (!mounted) return;
         if (epreuve == null) {
@@ -136,6 +147,8 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
         modeChrono: donnees.modeChrono,
         tempsManchesSecondes: donnees.tempsManchesSecondes,
         eliminationHorsTemps: donnees.eliminationHorsTemps,
+        modeClassement: donnees.modeClassement,
+        relais: donnees.relais,
       ),
     );
     if (!mounted) return;
@@ -223,6 +236,7 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
       ],
       FormulaireEpreuve(
         ordreInitial: _controller.prochainOrdre(),
+        relaisDisponible: widget.relaisDisponible,
         enregistrementEnCours: _operationEnCours,
         champsPrincipauxActifs: _epreuveCreee == null,
         affichesController: _controller.affiches,
@@ -253,6 +267,9 @@ class _EditionEpreuvePageState extends State<EditionEpreuvePage> {
           modeChronoInitial: epreuve.modeChrono,
           tempsManchesInitiaux: epreuve.tempsManchesSecondes,
           eliminationInitiale: epreuve.eliminationHorsTemps,
+          modeClassementInitial: epreuve.modeClassement,
+          relaisInitial: epreuve.relais,
+          relaisDisponible: widget.relaisDisponible,
           enregistrementEnCours: _controller.operationEnCours,
           libelleBouton: 'Enregistrer les modifications',
           onValider: _modifier,
