@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../domain/entities/fichier_affiche_epreuve.dart';
+import '../../../domain/entities/mode_competition.dart';
+import '../../../domain/services/validation_mode_competition.dart';
 import 'selection_image_competition.dart';
 
 class DonneesFormulaireCompetition {
@@ -10,6 +13,8 @@ class DonneesFormulaireCompetition {
     this.description,
     this.lieu,
     required this.demarrageAutomatiqueMancheSuivante,
+    this.mode = ModeCompetition.classique,
+    this.tailleEquipeMax,
     this.image,
     this.supprimerImage = false,
   });
@@ -19,6 +24,8 @@ class DonneesFormulaireCompetition {
   final String? lieu;
   final DateTime dateCompetition;
   final bool demarrageAutomatiqueMancheSuivante;
+  final ModeCompetition mode;
+  final int? tailleEquipeMax;
   final FichierAfficheEpreuve? image;
   final bool supprimerImage;
 }
@@ -32,6 +39,9 @@ class FormulaireCompetition extends StatefulWidget {
     this.lieuInitial = '',
     this.dateInitiale,
     this.demarrageAutomatiqueInitial = false,
+    this.modeInitial = ModeCompetition.classique,
+    this.tailleEquipeMaxInitiale,
+    this.modeModifiable = true,
     this.enregistrementEnCours = false,
     this.libelleBouton = 'Créer la compétition',
     this.imageInitiale,
@@ -43,6 +53,11 @@ class FormulaireCompetition extends StatefulWidget {
   final String lieuInitial;
   final DateTime? dateInitiale;
   final bool demarrageAutomatiqueInitial;
+  final ModeCompetition modeInitial;
+  final int? tailleEquipeMaxInitiale;
+
+  /// Faux une fois la compétition ouverte : le mode ne change plus.
+  final bool modeModifiable;
   final bool enregistrementEnCours;
   final String libelleBouton;
   final Uri? imageInitiale;
@@ -62,9 +77,11 @@ class _FormulaireCompetitionState extends State<FormulaireCompetition> {
   late final TextEditingController _nomController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _lieuController;
+  late final TextEditingController _tailleEquipeController;
 
   DateTime? _dateSelectionnee;
   late bool _demarrageAutomatique;
+  late ModeCompetition _mode;
   FichierAfficheEpreuve? _image;
   bool _supprimerImage = false;
 
@@ -80,6 +97,11 @@ class _FormulaireCompetitionState extends State<FormulaireCompetition> {
 
     _lieuController = TextEditingController(text: widget.lieuInitial);
 
+    _tailleEquipeController = TextEditingController(
+      text: widget.tailleEquipeMaxInitiale?.toString() ?? '',
+    );
+    _mode = widget.modeInitial;
+
     _dateSelectionnee = widget.dateInitiale;
     _demarrageAutomatique = widget.demarrageAutomatiqueInitial;
   }
@@ -89,6 +111,7 @@ class _FormulaireCompetitionState extends State<FormulaireCompetition> {
     _nomController.dispose();
     _descriptionController.dispose();
     _lieuController.dispose();
+    _tailleEquipeController.dispose();
 
     super.dispose();
   }
@@ -161,6 +184,10 @@ class _FormulaireCompetitionState extends State<FormulaireCompetition> {
       lieu: _nettoyerTexteFacultatif(_lieuController.text),
       dateCompetition: _dateSelectionnee!,
       demarrageAutomatiqueMancheSuivante: _demarrageAutomatique,
+      mode: _mode,
+      tailleEquipeMax: _mode == ModeCompetition.equipe
+          ? int.tryParse(_tailleEquipeController.text.trim())
+          : null,
       image: _image,
       supprimerImage: _supprimerImage,
     );
@@ -263,6 +290,15 @@ class _FormulaireCompetitionState extends State<FormulaireCompetition> {
             onSelectionner: _selectionnerDate,
           ),
           const SizedBox(height: 16),
+          _SectionModeCompetition(
+            mode: _mode,
+            modeModifiable:
+                widget.modeModifiable && !widget.enregistrementEnCours,
+            tailleEquipeController: _tailleEquipeController,
+            actif: !widget.enregistrementEnCours,
+            onChangerMode: (mode) => setState(() => _mode = mode),
+          ),
+          const SizedBox(height: 16),
           SwitchListTile.adaptive(
             value: _demarrageAutomatique,
             onChanged: widget.enregistrementEnCours
@@ -356,5 +392,90 @@ class _ChampDateCompetition extends StatelessWidget {
     return '${date.day} '
         '${nomsMois[date.month - 1]} '
         '${date.year}';
+  }
+}
+
+class _SectionModeCompetition extends StatelessWidget {
+  const _SectionModeCompetition({
+    required this.mode,
+    required this.modeModifiable,
+    required this.tailleEquipeController,
+    required this.actif,
+    required this.onChangerMode,
+  });
+
+  final ModeCompetition mode;
+  final bool modeModifiable;
+  final TextEditingController tailleEquipeController;
+  final bool actif;
+  final ValueChanged<ModeCompetition> onChangerMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Mode de compétition', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SegmentedButton<ModeCompetition>(
+          segments: [
+            for (final valeur in ModeCompetition.values)
+              ButtonSegment<ModeCompetition>(
+                value: valeur,
+                label: Text(valeur.libelle),
+                icon: Icon(
+                  valeur == ModeCompetition.equipe
+                      ? Icons.groups_outlined
+                      : Icons.person_outline,
+                ),
+              ),
+          ],
+          selected: {mode},
+          showSelectedIcon: false,
+          onSelectionChanged: modeModifiable
+              ? (selection) => onChangerMode(selection.first)
+              : null,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          modeModifiable
+              ? mode.description
+              : '${mode.description} Le mode ne peut plus être modifié une '
+                    'fois la compétition ouverte.',
+          style: theme.textTheme.bodySmall,
+        ),
+        if (mode == ModeCompetition.equipe) ...[
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: tailleEquipeController,
+            enabled: actif,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 2,
+            decoration: const InputDecoration(
+              labelText: 'Taille maximale d’une équipe (facultatif)',
+              hintText: 'Exemple : 3',
+              helperText: 'Laisse vide pour ne pas limiter la taille.',
+              prefixIcon: Icon(Icons.group_add_outlined),
+              border: OutlineInputBorder(),
+            ),
+            validator: (valeur) {
+              final texte = valeur?.trim() ?? '';
+              if (texte.isEmpty) return null;
+              final taille = int.tryParse(texte);
+              if (taille == null ||
+                  taille < ValidationModeCompetition.tailleEquipeMinimale ||
+                  taille > ValidationModeCompetition.tailleEquipeMaximale) {
+                return 'Entre ${ValidationModeCompetition.tailleEquipeMinimale} '
+                    'et ${ValidationModeCompetition.tailleEquipeMaximale}.';
+              }
+              return null;
+            },
+          ),
+        ],
+      ],
+    );
   }
 }

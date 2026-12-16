@@ -24,7 +24,7 @@ class MancheRepositorySupabase implements MancheRepository {
     revision_validation_resultats,
     participants_definis,
     duree_limite_secondes,
-    participants_manche(athlete_id,ordre_depart),
+    participants_manche(athlete_id,equipe_id,ordre_depart),
     date_creation,
     date_modification
   ''';
@@ -149,7 +149,10 @@ class MancheRepositorySupabase implements MancheRepository {
         );
         return _convertirDepuisSupabase(
           Map<String, dynamic>.from(donnees as Map),
-        ).copierAvec(participantsAthleteIds: manche.participantsAthleteIds);
+        ).copierAvec(
+          participantsAthleteIds: manche.participantsAthleteIds,
+          participantsParEquipes: manche.participantsParEquipes,
+        );
       }
       final donnees = await _client
           .from(_nomTable)
@@ -203,6 +206,7 @@ class MancheRepositorySupabase implements MancheRepository {
           (donnees['revision_validation_resultats'] as num?)?.toInt(),
       participantsDefinis: donnees['participants_definis'] == true,
       participantsAthleteIds: _participants(donnees),
+      participantsParEquipes: _participantsParEquipes(donnees),
       dureeLimiteSecondes: (donnees['duree_limite_secondes'] as num?)?.toInt(),
       dateCreation: DateTime.parse(donnees['date_creation'] as String),
       dateModification: DateTime.parse(donnees['date_modification'] as String),
@@ -242,7 +246,15 @@ class MancheRepositorySupabase implements MancheRepository {
     lignes.sort(
       (a, b) => (a['ordre_depart'] as num).compareTo(b['ordre_depart'] as num),
     );
-    return List.unmodifiable(lignes.map((e) => e['athlete_id'] as String));
+    return List.unmodifiable(
+      lignes.map((e) => (e['equipe_id'] ?? e['athlete_id']) as String),
+    );
+  }
+
+  bool _participantsParEquipes(Map<String, dynamic> donnees) {
+    return (donnees['participants_manche'] as List? ?? []).any(
+      (e) => (e as Map)['equipe_id'] != null,
+    );
   }
 
   DateTime? _convertirDateFacultative(dynamic valeur) {

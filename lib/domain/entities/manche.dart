@@ -15,6 +15,7 @@ class Manche {
     this.revisionResultats = 0,
     this.participantsDefinis = false,
     this.participantsAthleteIds = const [],
+    this.participantsParEquipes = false,
     this.dureeLimiteSecondes,
     this.validationRequise = false,
     this.revisionValidationResultats,
@@ -40,7 +41,11 @@ class Manche {
   final bool participantsDefinis;
 
   /// Identifiants dans l’ordre de départ, distinct de l’ordre d’arrivée.
+  /// Identifiants d'athlètes, ou d'équipes si [participantsParEquipes].
   final List<String> participantsAthleteIds;
+
+  /// Mode équipe : les participants affectés sont des équipes.
+  final bool participantsParEquipes;
   final int? dureeLimiteSecondes;
 
   bool contientParticipant(String athleteId) =>
@@ -205,6 +210,7 @@ class Manche {
     int? revisionResultats,
     bool? participantsDefinis,
     List<String>? participantsAthleteIds,
+    bool? participantsParEquipes,
     int? dureeLimiteSecondes,
     bool? validationRequise,
     int? revisionValidationResultats,
@@ -224,6 +230,8 @@ class Manche {
       participantsDefinis: participantsDefinis ?? this.participantsDefinis,
       participantsAthleteIds:
           participantsAthleteIds ?? this.participantsAthleteIds,
+      participantsParEquipes:
+          participantsParEquipes ?? this.participantsParEquipes,
       dureeLimiteSecondes: dureeLimiteSecondes ?? this.dureeLimiteSecondes,
       validationRequise: validationRequise ?? this.validationRequise,
       revisionValidationResultats:

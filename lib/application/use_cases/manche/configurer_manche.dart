@@ -9,6 +9,7 @@ class ConfigurerManche {
     required Manche manche,
     required List<String> athleteIds,
     required int dureeLimiteSecondes,
+    bool parEquipes = false,
   }) {
     if (!manche.estAVenir) {
       throw StateError(
@@ -18,7 +19,11 @@ class ConfigurerManche {
     if (athleteIds.isEmpty ||
         athleteIds.any((id) => id.trim().isEmpty) ||
         athleteIds.toSet().length != athleteIds.length) {
-      throw ArgumentError('Choisis au moins un participant, sans doublon.');
+      throw ArgumentError(
+        parEquipes
+            ? 'Choisis au moins une équipe, sans doublon.'
+            : 'Choisis au moins un participant, sans doublon.',
+      );
     }
     if (dureeLimiteSecondes <= 0 || dureeLimiteSecondes > 86400) {
       throw ArgumentError(
@@ -29,6 +34,7 @@ class ConfigurerManche {
       mancheId: manche.id,
       athleteIds: List.unmodifiable(athleteIds),
       dureeLimiteSecondes: dureeLimiteSecondes,
+      parEquipes: parEquipes,
     );
   }
 }

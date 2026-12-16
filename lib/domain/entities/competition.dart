@@ -1,3 +1,4 @@
+import 'mode_competition.dart';
 import 'statut_competition.dart';
 
 class Competition {
@@ -13,6 +14,8 @@ class Competition {
     this.lieu,
     this.imageUrl,
     required this.demarrageAutomatiqueMancheSuivante,
+    this.mode = ModeCompetition.classique,
+    this.tailleEquipeMax,
   });
 
   final String id;
@@ -26,6 +29,15 @@ class Competition {
   final DateTime dateCreation;
   final DateTime dateModification;
   final bool demarrageAutomatiqueMancheSuivante;
+  final ModeCompetition mode;
+
+  /// Nombre maximal d'athlètes par équipe (`null` : sans limite).
+  /// Uniquement renseigné en mode équipe.
+  final int? tailleEquipeMax;
+
+  bool get estParEquipes {
+    return mode == ModeCompetition.equipe;
+  }
 
   bool get estBrouillon {
     return statut == StatutCompetition.brouillon;
@@ -119,6 +131,9 @@ class Competition {
     StatutCompetition? statut,
     String? coachId,
     bool? demarrageAutomatiqueMancheSuivante,
+    ModeCompetition? mode,
+    int? tailleEquipeMax,
+    bool supprimerTailleEquipeMax = false,
     DateTime? dateCreation,
     DateTime? dateModification,
   }) {
@@ -134,6 +149,10 @@ class Competition {
       demarrageAutomatiqueMancheSuivante:
           demarrageAutomatiqueMancheSuivante ??
           this.demarrageAutomatiqueMancheSuivante,
+      mode: mode ?? this.mode,
+      tailleEquipeMax: supprimerTailleEquipeMax
+          ? null
+          : tailleEquipeMax ?? this.tailleEquipeMax,
       dateCreation: dateCreation ?? this.dateCreation,
       dateModification: dateModification ?? this.dateModification,
     );

@@ -7,6 +7,7 @@ import '../../application/use_cases/competition/modifier_competition.dart';
 import '../../application/use_cases/competition/supprimer_competition.dart';
 import '../../domain/entities/competition.dart';
 import '../../domain/entities/fichier_affiche_epreuve.dart';
+import '../../domain/entities/mode_competition.dart';
 import '../../domain/entities/statut_competition.dart';
 import '../../domain/services/validation_affiche_epreuve.dart';
 import '../../infrastructure/media/source_fichier_affiche_image_picker.dart';
@@ -139,6 +140,8 @@ class CompetitionController extends ChangeNotifier {
     String? description,
     String? lieu,
     bool demarrageAutomatiqueMancheSuivante = false,
+    ModeCompetition mode = ModeCompetition.classique,
+    int? tailleEquipeMax,
     FichierAfficheEpreuve? image,
   }) async {
     if (_creationEnCours) {
@@ -157,6 +160,8 @@ class CompetitionController extends ChangeNotifier {
         description: description,
         lieu: lieu,
         demarrageAutomatiqueMancheSuivante: demarrageAutomatiqueMancheSuivante,
+        mode: mode,
+        tailleEquipeMax: tailleEquipeMax,
         image: image,
       );
 
@@ -258,6 +263,8 @@ class CompetitionController extends ChangeNotifier {
     required String nom,
     required DateTime dateCompetition,
     required bool demarrageAutomatiqueMancheSuivante,
+    ModeCompetition? mode,
+    int? tailleEquipeMax,
     String? description,
     String? lieu,
     FichierAfficheEpreuve? image,
@@ -279,6 +286,8 @@ class CompetitionController extends ChangeNotifier {
         lieu: lieu,
         dateCompetition: dateCompetition,
         demarrageAutomatiqueMancheSuivante: demarrageAutomatiqueMancheSuivante,
+        mode: mode,
+        tailleEquipeMax: tailleEquipeMax,
         image: image,
         supprimerImage: supprimerImage,
       );

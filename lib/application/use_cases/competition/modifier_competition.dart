@@ -1,4 +1,6 @@
 import '../../../domain/entities/competition.dart';
+import '../../../domain/entities/mode_competition.dart';
+import '../../../domain/services/validation_mode_competition.dart';
 import '../../../domain/entities/fichier_affiche_epreuve.dart';
 import '../../../domain/services/validation_affiche_epreuve.dart';
 import '../../../domain/ports/competition_repository.dart';
@@ -13,6 +15,8 @@ class ModifierCompetition {
     required String nom,
     required DateTime dateCompetition,
     required bool demarrageAutomatiqueMancheSuivante,
+    ModeCompetition? mode,
+    int? tailleEquipeMax,
     String? description,
     String? lieu,
     FichierAfficheEpreuve? image,
@@ -30,12 +34,30 @@ class ModifierCompetition {
       throw ArgumentError('Le nom de la compétition est obligatoire.');
     }
 
+    // `mode` absent : le mode et la taille d'équipe restent inchangés.
+    // `mode` fourni : ils sont remplacés (`tailleEquipeMax` nul = sans limite).
+    final modeFinal = mode ?? competition.mode;
+    if (mode != null && mode != competition.mode && !competition.estBrouillon) {
+      throw StateError(
+        'Le mode ne peut être modifié que sur une compétition en brouillon.',
+      );
+    }
+    final tailleEquipeNormalisee = mode == null
+        ? competition.tailleEquipeMax
+        : ValidationModeCompetition.normaliserTailleEquipe(
+            mode: modeFinal,
+            tailleEquipeMax: tailleEquipeMax,
+          );
+
     final competitionModifiee = competition.copierAvec(
       nom: nomNettoye,
       description: descriptionNettoyee,
       lieu: lieuNettoye,
       dateCompetition: dateCompetition,
       demarrageAutomatiqueMancheSuivante: demarrageAutomatiqueMancheSuivante,
+      mode: modeFinal,
+      tailleEquipeMax: tailleEquipeNormalisee,
+      supprimerTailleEquipeMax: tailleEquipeNormalisee == null,
       dateModification: DateTime.now(),
     );
 

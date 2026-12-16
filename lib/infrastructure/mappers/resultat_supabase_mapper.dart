@@ -5,18 +5,27 @@ import '../../domain/entities/statut_resultat.dart';
 class ResultatSupabaseMapper {
   static Resultat lire(Map<String, dynamic> donnees) {
     final donneesProfil = donnees['profils'] as Map<String, dynamic>?;
+    final donneesEquipe = donnees['equipes'] as Map<String, dynamic>?;
 
-    if (donneesProfil == null) {
-      throw const FormatException('Le profil de l’athlète est introuvable.');
+    final Athlete athlete;
+    if (donneesEquipe != null) {
+      athlete = Athlete.equipe(
+        id: donneesEquipe['id'] as String,
+        nomEquipe: donneesEquipe['nom'] as String,
+      );
+    } else if (donneesProfil != null) {
+      final pseudo = donneesProfil['pseudo'] as String?;
+      athlete = Athlete(
+        id: donneesProfil['id'] as String,
+        pseudo: pseudo,
+        prenom: pseudo == null ? donneesProfil['prenom'] as String? ?? '' : '',
+        nom: pseudo == null ? donneesProfil['nom'] as String? ?? '' : '',
+      );
+    } else {
+      throw const FormatException(
+        'Le participant du résultat est introuvable.',
+      );
     }
-
-    final pseudo = donneesProfil['pseudo'] as String?;
-    final athlete = Athlete(
-      id: donneesProfil['id'] as String,
-      pseudo: pseudo,
-      prenom: pseudo == null ? donneesProfil['prenom'] as String? ?? '' : '',
-      nom: pseudo == null ? donneesProfil['nom'] as String? ?? '' : '',
-    );
 
     return Resultat(
       id: donnees['id'] as String,

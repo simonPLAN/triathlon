@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/fichier_affiche_epreuve.dart';
+import '../../../domain/entities/mode_competition.dart';
 import '../../../domain/entities/statut_competition.dart';
 import '../../../domain/ports/competition_repository.dart';
 
@@ -15,7 +16,7 @@ class CompetitionRepositorySupabase implements CompetitionRepository {
   static const _colonnes =
       'id, nom, description, lieu, date_competition, statut, coach_id, '
       'date_creation, date_modification, demarrage_automatique_manche_suivante, '
-      'image_path';
+      'image_path, mode_competition, taille_equipe_max';
 
   final SupabaseClient _client;
   final Random _aleatoire = Random.secure();
@@ -239,6 +240,10 @@ class CompetitionRepositorySupabase implements CompetitionRepository {
       dateModification: DateTime.parse(donnees['date_modification'] as String),
       demarrageAutomatiqueMancheSuivante:
           donnees['demarrage_automatique_manche_suivante'] as bool? ?? false,
+      mode: ModeCompetition.depuisValeurBase(
+        donnees['mode_competition'] as String?,
+      ),
+      tailleEquipeMax: (donnees['taille_equipe_max'] as num?)?.toInt(),
     );
   }
 
@@ -251,6 +256,8 @@ class CompetitionRepositorySupabase implements CompetitionRepository {
     'coach_id': competition.coachId,
     'demarrage_automatique_manche_suivante':
         competition.demarrageAutomatiqueMancheSuivante,
+    'mode_competition': competition.mode.valeurBase,
+    'taille_equipe_max': competition.tailleEquipeMax,
   };
 
   Map<String, dynamic> _convertirPourModification(Competition competition) => {
@@ -261,6 +268,8 @@ class CompetitionRepositorySupabase implements CompetitionRepository {
     'statut': _convertirStatutPourSupabase(competition.statut),
     'demarrage_automatique_manche_suivante':
         competition.demarrageAutomatiqueMancheSuivante,
+    'mode_competition': competition.mode.valeurBase,
+    'taille_equipe_max': competition.tailleEquipeMax,
   };
 
   Future<void> _supprimerObjetSansMasquerSucces(String path) async {

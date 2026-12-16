@@ -4,12 +4,14 @@ import '../../../application/use_cases/epreuve/gerer_partage_epreuve.dart';
 
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/epreuve.dart';
+import '../../../domain/entities/equipe.dart';
 import '../../../domain/entities/manche.dart';
 import '../../../domain/entities/groupe_athletes.dart';
 import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
 import '../../widgets/manche/actions_manche.dart';
+import '../../widgets/manche/configurer_equipes_dialog.dart';
 import '../../widgets/manche/configurer_participants_dialog.dart';
 import '../../widgets/manche/badge_statut_manche.dart';
 import '../../widgets/manche/chronometre_manche.dart';
@@ -60,6 +62,10 @@ class _DetailManchePageState extends State<DetailManchePage> {
     if (_configurationEnCours || widget.controller.actionEnCours) return;
     setState(() => _configurationEnCours = true);
     try {
+      if (widget.competition.estParEquipes) {
+        await _configurerEquipes();
+        return;
+      }
       await widget.inscriptionController.charger(
         competitionId: widget.competition.id,
       );
@@ -102,6 +108,40 @@ class _DetailManchePageState extends State<DetailManchePage> {
     } finally {
       if (mounted) setState(() => _configurationEnCours = false);
     }
+  }
+
+  /// Mode équipe : les participants de la manche sont des équipes.
+  Future<void> _configurerEquipes() async {
+    final gestion = widget.inscriptionController.equipes;
+    if (gestion == null) {
+      _afficherErreur('La gestion des équipes n’est pas disponible.');
+      return;
+    }
+    final equipes = await gestion
+        .lister(widget.competition.id)
+        .then<List<Equipe>?>((valeur) => valeur)
+        .catchError((Object _) => null);
+    if (!mounted) return;
+    if (equipes == null) {
+      _afficherErreur('Impossible de charger les équipes.');
+      return;
+    }
+    final choix = await showDialog<ConfigurationParticipants>(
+      context: context,
+      builder: (_) => ConfigurerEquipesDialog(
+        manche: _manche,
+        equipes: equipes,
+        dureeParDefaut: widget.epreuve.dureeLimiteSecondes,
+      ),
+    );
+    if (choix == null || !mounted) return;
+    final modifiee = await widget.controller.configurer(
+      manche: _manche,
+      athleteIds: choix.athleteIds,
+      dureeLimiteSecondes: choix.dureeLimiteSecondes,
+      parEquipes: true,
+    );
+    _traiterResultatAction(modifiee, 'Équipes, départs et délai enregistrés.');
   }
 
   Future<void> _demarrer() async {
@@ -374,8 +414,10 @@ class _DetailManchePageState extends State<DetailManchePage> {
                   const SizedBox(height: 8),
                   Text(
                     _manche.participantsDefinis
-                        ? '${_manche.participantsAthleteIds.length} participants affectés · délai ${_manche.dureeLimiteSecondes ?? widget.epreuve.dureeLimiteSecondes} s'
-                        : 'Participants non configurés',
+                        ? '${_manche.participantsAthleteIds.length} ${_manche.participantsParEquipes ? 'équipes affectées' : 'participants affectés'} · délai ${_manche.dureeLimiteSecondes ?? widget.epreuve.dureeLimiteSecondes} s'
+                        : (widget.competition.estParEquipes
+                              ? 'Équipes non configurées'
+                              : 'Participants non configurés'),
                   ),
                   if (!widget.saisieDeleguee && _manche.estAVenir)
                     OutlinedButton.icon(

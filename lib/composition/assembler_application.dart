@@ -37,6 +37,8 @@ import '../application/use_cases/inscription/inscrire_invite.dart';
 import '../infrastructure/repositories/supabase/invite_repository_supabase.dart';
 import '../application/use_cases/ajouter_athlete.dart';
 import '../application/use_cases/athlete/gerer_groupes_athletes.dart';
+import '../application/use_cases/equipe/gerer_equipes.dart';
+import '../infrastructure/repositories/supabase/equipe_repository_supabase.dart';
 import '../infrastructure/repositories/supabase/groupe_athletes_repository_supabase.dart';
 import '../application/use_cases/competition/changer_statut_competition.dart';
 import '../application/use_cases/competition/creer_competition.dart';
@@ -171,6 +173,7 @@ TriathlonApp assemblerApplication({
     ObtenirInscriptionUtilisateurConnecte(inscriptionRepository),
     InscrireInvite(InviteRepositorySupabase(clientSupabase)),
     groupes: groupesAthletes,
+    equipes: GererEquipes(EquipeRepositorySupabase(clientSupabase)),
   );
   final athleteController = AthleteController(
     ajouterAthlete: AjouterAthlete(athleteRepository),
