@@ -16,7 +16,7 @@ import '../equipe/equipes_competition_page.dart';
 import '../inscription/inscriptions_page.dart';
 import '../resultat/dashboard_resultats_competition_page.dart';
 import '../resultat/resultats_manche_page.dart';
-import 'modifier_competition_page.dart';
+import 'edition_competition_page.dart';
 
 class DetailCompetitionPage extends StatefulWidget {
   const DetailCompetitionPage({
@@ -257,7 +257,7 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
     final competitionModifiee = await Navigator.of(context).push<Competition>(
       MaterialPageRoute<Competition>(
         builder: (context) {
-          return ModifierCompetitionPage(
+          return EditionCompetitionPage.modification(
             competition: _competition,
             controller: widget.controller,
           );
