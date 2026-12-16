@@ -157,7 +157,10 @@ Deno.test("le coach délégué saisit une arrivée mais ne valide ni ne publie",
       [id(30), id(4)],
     );
     assert(arrivee.rows[0].data.position === 1);
+    // Préparation : la manche se termine (hors des droits du coach délégué).
+    await db.exec("reset role");
     await db.query("update manches set statut='terminee' where id=$1", [id(30)]);
+    await utilisateur(db, 2);
     await refuse(() => db.query("select valider_resultats_manche($1,0)", [id(30)]));
     await refuse(() => db.query("select publier_resultats_manche_verifies($1,0)", [id(30)]));
   } finally { await db.close(); }
