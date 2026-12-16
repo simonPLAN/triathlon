@@ -79,14 +79,15 @@ Deno.test("correction d'équipe : saisie manuelle au temps, reclassement et noms
    assert(lignes.length===2);
    assert(lignes[0].equipe_id===E1&&lignes[0].position===1&&lignes[0].equipes?.nom==="Les Requins");
    assert(lignes[1].equipe_id===E2&&lignes[1].position===2);
+   const rev=await revision(db);
    // Une équipe déjà classée ne peut pas recevoir un second résultat.
    await refuse(()=>db.query(
      "select editer_resultat_equipe_manche($1,$2,null,$3,'abandon','decaler',null,null,null,false)",
-     [id(30),E2,await revision(db)]));
+     [id(30),E2,rev]));
    // Les athlètes passent toujours par l'ancienne signature.
    await refuse(()=>db.query(
      "select editer_resultat_manche($1,$2,null,$3,'abandon','decaler',null,null,null,false)",
-     [id(30),id(3),await revision(db)]));
+     [id(30),id(3),rev]));
  }finally{await db.close();}
 });
 Deno.test("saisie déléguée : équipes de la manche et membres, réservées aux coachs autorisés",async()=>{
