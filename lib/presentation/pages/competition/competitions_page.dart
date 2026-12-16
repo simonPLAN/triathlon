@@ -12,7 +12,7 @@ import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
 import '../../widgets/competition/carte_competition.dart';
-import 'creer_competition_page.dart';
+import 'edition_competition_page.dart';
 import 'detail_competition_page.dart';
 
 class CompetitionsPage extends StatefulWidget {
@@ -81,7 +81,7 @@ class _CompetitionsPageState extends State<CompetitionsPage> {
     final competitionCreee = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (context) {
-          return CreerCompetitionPage(
+          return EditionCompetitionPage.creation(
             controller: _controller,
             profilCoach: widget.profilCoach,
           );

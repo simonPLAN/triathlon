@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/espacements_application.dart';
 import '../commun/carte_section.dart';
 
+/// Raccourci de l'accueil : pastille d'icône, titre, courte description.
 class CarteActionCoach extends StatelessWidget {
   const CarteActionCoach({
     super.key,
@@ -23,39 +24,38 @@ class CarteActionCoach extends StatelessWidget {
     final theme = Theme.of(context);
     return CarteSection(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(EspacementsApplication.moyen),
+      child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(14),
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
               color: couleur.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icone, size: 30, color: couleur),
+            child: Icon(icone, size: 28, color: couleur),
           ),
-          const SizedBox(height: EspacementsApplication.grand),
-          Text(titre, style: theme.textTheme.titleLarge),
-          const SizedBox(height: EspacementsApplication.petit),
-          Text(
-            description,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(width: EspacementsApplication.moyen),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: EspacementsApplication.grand),
-          Row(
-            children: [
-              Text(
-                'Ouvrir',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const Spacer(),
-              Icon(Icons.arrow_forward_rounded, color: couleur),
-            ],
-          ),
+          const SizedBox(width: EspacementsApplication.petit),
+          Icon(Icons.chevron_right_rounded, color: theme.colorScheme.outline),
         ],
       ),
     );

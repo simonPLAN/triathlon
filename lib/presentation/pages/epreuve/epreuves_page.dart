@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'modifier_epreuve_page.dart';
-import 'coachs_autorises_epreuve_page.dart';
+import 'edition_epreuve_page.dart';
 import '../../widgets/epreuve/actions_configuration_epreuve.dart';
+import '../../widgets/epreuve/panneau_coachs_autorises_epreuve.dart';
 
 import '../../../domain/entities/competition.dart';
 import '../../../domain/entities/epreuve.dart';
@@ -11,8 +11,7 @@ import '../../controllers/inscription_controller.dart';
 import '../../controllers/manche_controller.dart';
 import '../../controllers/resultat_controller.dart';
 import '../../widgets/epreuve/carte_epreuve.dart';
-import '../../widgets/epreuve/creer_epreuve_page.dart';
-import '../manche/manches_page.dart';
+import '../../widgets/manche/section_manches_epreuve.dart';
 
 class EpreuvesPage extends StatefulWidget {
   const EpreuvesPage({
@@ -37,6 +36,9 @@ class EpreuvesPage extends StatefulWidget {
 }
 
 class _EpreuvesPageState extends State<EpreuvesPage> {
+  /// Épreuve dont les manches sont dépliées (une seule à la fois).
+  String? _epreuveOuverteId;
+
   EpreuveController get _controller {
     return widget.controller;
   }
@@ -79,7 +81,7 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
     final epreuveCreee = await Navigator.of(context).push<Epreuve>(
       MaterialPageRoute<Epreuve>(
         builder: (context) {
-          return CreerEpreuvePage(
+          return EditionEpreuvePage.creation(
             competition: widget.competition,
             controller: _controller,
           );
@@ -115,8 +117,10 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
     }
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            ModifierEpreuvePage(epreuve: epreuve, controller: _controller),
+        builder: (_) => EditionEpreuvePage.modification(
+          epreuve: epreuve,
+          controller: _controller,
+        ),
       ),
     );
   }
@@ -167,29 +171,17 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
   Future<void> _gererCoachs(Epreuve epreuve) async {
     final partages = widget.controller.partages;
     if (partages == null || _controller.operationEnCours) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            CoachsAutorisesEpreuvePage(epreuve: epreuve, partages: partages),
-      ),
+    await PanneauCoachsAutorisesEpreuve.afficher(
+      context,
+      epreuve: epreuve,
+      partages: partages,
     );
   }
 
-  Future<void> _ouvrirEpreuve(Epreuve epreuve) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) {
-          return ManchesPage(
-            competition: widget.competition,
-            epreuve: epreuve,
-            controller: widget.mancheController,
-            resultatController: widget.resultatController,
-            inscriptionController: widget.inscriptionController,
-            affichesController: widget.controller.affiches,
-          );
-        },
-      ),
-    );
+  void _basculerEpreuve(Epreuve epreuve) {
+    setState(() {
+      _epreuveOuverteId = _epreuveOuverteId == epreuve.id ? null : epreuve.id;
+    });
   }
 
   @override
@@ -198,7 +190,7 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Épreuves'),
+        title: const Text('Épreuves et manches'),
         actions: [
           IconButton(
             tooltip: 'Actualiser',
@@ -263,16 +255,28 @@ class _EpreuvesPageState extends State<EpreuvesPage> {
         },
         itemBuilder: (context, index) {
           final epreuve = _controller.epreuves[index];
+          final ouverte = _epreuveOuverteId == epreuve.id;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               CarteEpreuve(
                 epreuve: epreuve,
+                depliee: ouverte,
                 onTap: () {
-                  if (!_controller.operationEnCours) _ouvrirEpreuve(epreuve);
+                  if (!_controller.operationEnCours) _basculerEpreuve(epreuve);
                 },
               ),
+              if (ouverte)
+                SectionManchesEpreuve(
+                  key: ValueKey(epreuve.id),
+                  competition: widget.competition,
+                  epreuve: epreuve,
+                  controller: widget.mancheController,
+                  resultatController: widget.resultatController,
+                  inscriptionController: widget.inscriptionController,
+                  affichesController: widget.controller.affiches,
+                ),
               if (widget.controller.partages != null)
                 Align(
                   alignment: Alignment.centerRight,

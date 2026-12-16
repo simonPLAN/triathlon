@@ -20,23 +20,21 @@ class GrilleActionsCoach extends StatelessWidget {
     final cartes = [
       CarteActionCoach(
         titre: 'Mes compétitions',
-        description: 'Organisez vos épreuves, gérez les inscriptions et consultez les résultats.',
+        description: 'Épreuves, inscriptions, équipes et résultats.',
         icone: Icons.emoji_events_outlined,
         couleur: couleurs.primary,
         onTap: onVoirCompetitions,
       ),
       CarteActionCoach(
         titre: 'Épreuves partagées',
-        description:
-            'Saisissez les résultats des épreuves confiées par un autre coach.',
+        description: 'Saisir les résultats confiés par un autre coach.',
         icone: Icons.assignment_ind_outlined,
         couleur: couleurs.tertiary,
         onTap: onVoirEpreuvesPartagees,
       ),
       CarteActionCoach(
         titre: 'Athlètes',
-        description:
-            'Retrouvez les profils et gérez les athlètes de votre club.',
+        description: 'Profils, groupes et athlètes de votre club.',
         icone: Icons.groups_outlined,
         couleur: couleurs.secondary,
         onTap: onVoirAthletes,
@@ -56,12 +54,21 @@ class GrilleActionsCoach extends StatelessWidget {
             ],
           );
         }
-        return Wrap(
-          spacing: 16,
-          runSpacing: 16,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final carte in cartes)
-              SizedBox(width: (contraintes.maxWidth - 16) / 2, child: carte),
+            cartes[0],
+            const SizedBox(height: 16),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cartes[1]),
+                  const SizedBox(width: 16),
+                  Expanded(child: cartes[2]),
+                ],
+              ),
+            ),
           ],
         );
       },

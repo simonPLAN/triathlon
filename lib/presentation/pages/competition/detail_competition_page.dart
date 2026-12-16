@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../domain/entities/competition.dart';
+import '../../../domain/entities/epreuve.dart';
+import '../../../domain/entities/manche.dart';
 import '../../../domain/entities/statut_competition.dart';
 import '../../controllers/competition_controller.dart';
 import '../../controllers/epreuve_controller.dart';
@@ -13,7 +15,8 @@ import '../epreuve/epreuves_page.dart';
 import '../equipe/equipes_competition_page.dart';
 import '../inscription/inscriptions_page.dart';
 import '../resultat/dashboard_resultats_competition_page.dart';
-import 'modifier_competition_page.dart';
+import '../resultat/resultats_manche_page.dart';
+import 'edition_competition_page.dart';
 
 class DetailCompetitionPage extends StatefulWidget {
   const DetailCompetitionPage({
@@ -42,10 +45,76 @@ class DetailCompetitionPage extends StatefulWidget {
 class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
   late Competition _competition;
 
+  /// Manche actuellement en cours (la course en direct), si elle existe.
+  Epreuve? _epreuveEnCours;
+  Manche? _mancheEnCours;
+
   @override
   void initState() {
     super.initState();
     _competition = widget.competition;
+    _chercherCourseEnCours();
+  }
+
+  /// Cherche la manche en cours pour proposer un accès direct à la saisie.
+  /// Une erreur de chargement ne bloque pas la page : le raccourci n'apparaît
+  /// simplement pas.
+  Future<void> _chercherCourseEnCours() async {
+    if (!_competition.estEnCours) {
+      if (_mancheEnCours != null) {
+        setState(() {
+          _epreuveEnCours = null;
+          _mancheEnCours = null;
+        });
+      }
+      return;
+    }
+    try {
+      await widget.epreuveController.charger(_competition.id);
+      Epreuve? epreuveTrouvee;
+      Manche? mancheTrouvee;
+      for (final epreuve in widget.epreuveController.epreuves) {
+        if (!mounted) return;
+        await widget.mancheController.charger(epreuve.id);
+        for (final manche in widget.mancheController.manches) {
+          if (manche.estEnCours) {
+            epreuveTrouvee = epreuve;
+            mancheTrouvee = manche;
+            break;
+          }
+        }
+        if (mancheTrouvee != null) break;
+      }
+      if (!mounted) return;
+      setState(() {
+        _epreuveEnCours = epreuveTrouvee;
+        _mancheEnCours = mancheTrouvee;
+      });
+    } catch (_) {
+      // Raccourci facultatif : on l'ignore en cas d'erreur.
+    }
+  }
+
+  Future<void> _ouvrirCourseEnCours() async {
+    final epreuve = _epreuveEnCours;
+    final manche = _mancheEnCours;
+    if (epreuve == null || manche == null) return;
+    widget.resultatController.reinitialiser();
+    await Navigator.of(context).push<Manche>(
+      MaterialPageRoute<Manche>(
+        builder: (context) {
+          return ResultatsManchePage(
+            competition: _competition,
+            epreuve: epreuve,
+            manche: manche,
+            mancheController: widget.mancheController,
+            resultatController: widget.resultatController,
+            inscriptionController: widget.inscriptionController,
+          );
+        },
+      ),
+    );
+    if (mounted) await _chercherCourseEnCours();
   }
 
   Future<void> _ouvrirInscriptions() async {
@@ -105,6 +174,7 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
         },
       ),
     );
+    if (mounted) await _chercherCourseEnCours();
   }
 
   Future<void> _ouvrirDashboardResultats() async {
@@ -187,7 +257,7 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
     final competitionModifiee = await Navigator.of(context).push<Competition>(
       MaterialPageRoute<Competition>(
         builder: (context) {
-          return ModifierCompetitionPage(
+          return EditionCompetitionPage.modification(
             competition: _competition,
             controller: widget.controller,
           );
@@ -310,13 +380,14 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
                 );
               },
             ),
-            const SizedBox(height: 24),
-            Text(
-              'Informations générales',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            _InformationsGenerales(competition: _competition),
+            if (_mancheEnCours != null && _epreuveEnCours != null) ...[
+              const SizedBox(height: 16),
+              _CarteCourseEnCours(
+                epreuve: _epreuveEnCours!,
+                manche: _mancheEnCours!,
+                onTap: _ouvrirCourseEnCours,
+              ),
+            ],
             const SizedBox(height: 24),
             Text('Organisation', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
@@ -330,6 +401,8 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
                   ? _ouvrirEquipes
                   : null,
             ),
+            const SizedBox(height: 24),
+            _InformationsGenerales(competition: _competition),
           ],
         ),
       ),
@@ -373,7 +446,23 @@ class _EnteteCompetition extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            BadgeStatutCompetition(statut: competition.statut),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                BadgeStatutCompetition(statut: competition.statut),
+                _PuceInfo(
+                  icone: Icons.calendar_today_outlined,
+                  texte: _formaterDateCourte(competition.dateCompetition),
+                ),
+                if ((competition.lieu ?? '').trim().isNotEmpty)
+                  _PuceInfo(
+                    icone: Icons.location_on_outlined,
+                    texte: competition.lieu!.trim(),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -389,7 +478,17 @@ class _InformationsGenerales extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Column(
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(
+          Icons.info_outline,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        title: Text(
+          'Informations générales',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         children: [
           _LigneInformation(
             icone: Icons.calendar_today_outlined,
@@ -616,6 +715,98 @@ class _CarteActionCompetition extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formaterDateCourte(DateTime date) {
+  final jour = date.day.toString().padLeft(2, '0');
+  final mois = date.month.toString().padLeft(2, '0');
+  return '$jour/$mois/${date.year}';
+}
+
+class _PuceInfo extends StatelessWidget {
+  const _PuceInfo({required this.icone, required this.texte});
+
+  final IconData icone;
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur = Theme.of(context).colorScheme.onPrimaryContainer;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icone, size: 18, color: couleur),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            texte,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: couleur),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Accès direct à la saisie de la manche en cours.
+class _CarteCourseEnCours extends StatelessWidget {
+  const _CarteCourseEnCours({
+    required this.epreuve,
+    required this.manche,
+    required this.onTap,
+  });
+
+  final Epreuve epreuve;
+  final Manche manche;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final couleurs = theme.colorScheme;
+    return Card(
+      color: couleurs.secondaryContainer,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: couleurs.secondary,
+                child: Icon(Icons.timer_outlined, color: couleurs.onSecondary),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Course en cours',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: couleurs.onSecondaryContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${epreuve.nom} · manche ${manche.numero}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: couleurs.onSecondaryContainer,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton(onPressed: onTap, child: const Text('Reprendre')),
             ],
           ),
         ),
