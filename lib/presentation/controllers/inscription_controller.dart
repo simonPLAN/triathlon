@@ -5,6 +5,7 @@ import '../models/etat_inscription_utilisateur.dart';
 
 import '../../application/use_cases/inscription/inscrire_invite.dart';
 import '../../application/use_cases/athlete/gerer_groupes_athletes.dart';
+import '../../application/use_cases/equipe/gerer_equipes.dart';
 
 import '../../application/use_cases/inscription/desinscrire_athlete_competition.dart';
 import '../../application/use_cases/inscription/inscrire_athlete_competition.dart';
@@ -25,6 +26,7 @@ class InscriptionController extends ChangeNotifier {
     ObtenirInscriptionUtilisateurConnecte obtenirInscriptionUtilisateurConnecte,
     this._inscrireInvite, {
     this.groupes,
+    this.equipes,
   }) : suiviUtilisateur = SuiviInscriptionUtilisateur(
          obtenirInscriptionUtilisateurConnecte,
        ) {
@@ -35,6 +37,10 @@ class InscriptionController extends ChangeNotifier {
 
   final InscrireInvite _inscrireInvite;
   final GererGroupesAthletes? groupes;
+
+  /// Gestion des équipes (compétitions en mode équipe), comme `groupes`
+  /// transmise avec les inscriptions dont elle dépend.
+  final GererEquipes? equipes;
 
   final ListerInscriptions _listerInscriptions;
 

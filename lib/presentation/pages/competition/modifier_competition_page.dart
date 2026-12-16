@@ -28,6 +28,8 @@ class ModifierCompetitionPage extends StatelessWidget {
       dateCompetition: donnees.dateCompetition,
       demarrageAutomatiqueMancheSuivante:
           donnees.demarrageAutomatiqueMancheSuivante,
+      mode: donnees.mode,
+      tailleEquipeMax: donnees.tailleEquipeMax,
       image: donnees.image,
       supprimerImage: donnees.supprimerImage,
     );
@@ -84,6 +86,9 @@ class ModifierCompetitionPage extends StatelessWidget {
                           dateInitiale: competition.dateCompetition,
                           demarrageAutomatiqueInitial:
                               competition.demarrageAutomatiqueMancheSuivante,
+                          modeInitial: competition.mode,
+                          tailleEquipeMaxInitiale: competition.tailleEquipeMax,
+                          modeModifiable: competition.estBrouillon,
                           imageInitiale: competition.imageUrl,
                           onSelectionnerImage: controller.selectionnerImage,
                           enregistrementEnCours: controller.modificationEnCours,

@@ -10,6 +10,7 @@ import '../../controllers/resultat_controller.dart';
 import '../../widgets/competition/actions_statut_competition.dart';
 import '../../widgets/competition/badge_statut_competition.dart';
 import '../epreuve/epreuves_page.dart';
+import '../equipe/equipes_competition_page.dart';
 import '../inscription/inscriptions_page.dart';
 import '../resultat/dashboard_resultats_competition_page.dart';
 import 'modifier_competition_page.dart';
@@ -56,6 +57,34 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
           return InscriptionsPage(
             competition: _competition,
             controller: widget.inscriptionController,
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _ouvrirEquipes() async {
+    final gererEquipes = widget.inscriptionController.equipes;
+    if (gererEquipes == null) return;
+    final inscriptionController = widget.inscriptionController;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) {
+          return EquipesCompetitionPage(
+            competition: _competition,
+            gererEquipes: gererEquipes,
+            chargerAthletes: () async {
+              inscriptionController.reinitialiser();
+              await inscriptionController.charger(
+                competitionId: _competition.id,
+              );
+              final erreur = inscriptionController.erreur;
+              if (erreur != null) throw StateError(erreur);
+              return inscriptionController.inscriptions
+                  .map((inscription) => inscription.athlete)
+                  .toList(growable: false);
+            },
           );
         },
       ),
@@ -295,6 +324,11 @@ class _DetailCompetitionPageState extends State<DetailCompetitionPage> {
               onVoirAthletes: _ouvrirInscriptions,
               onVoirEpreuves: _ouvrirEpreuves,
               onVoirResultats: _ouvrirDashboardResultats,
+              onVoirEquipes:
+                  _competition.estParEquipes &&
+                      widget.inscriptionController.equipes != null
+                  ? _ouvrirEquipes
+                  : null,
             ),
           ],
         ),
@@ -361,6 +395,16 @@ class _InformationsGenerales extends StatelessWidget {
             icone: Icons.calendar_today_outlined,
             titre: 'Date',
             valeur: _formaterDate(competition.dateCompetition),
+          ),
+          const Divider(height: 1),
+          _LigneInformation(
+            icone: Icons.sports_score_outlined,
+            titre: 'Mode',
+            valeur: competition.tailleEquipeMax == null
+                ? competition.mode.libelle
+                : '${competition.mode.libelle} '
+                      '(${competition.tailleEquipeMax} athlètes maximum '
+                      'par équipe)',
           ),
           const Divider(height: 1),
           _LigneInformation(
@@ -458,11 +502,15 @@ class _ActionsCompetition extends StatelessWidget {
     required this.onVoirAthletes,
     required this.onVoirEpreuves,
     required this.onVoirResultats,
+    this.onVoirEquipes,
   });
 
   final VoidCallback onVoirAthletes;
   final VoidCallback onVoirEpreuves;
   final VoidCallback onVoirResultats;
+
+  /// Renseigné uniquement pour une compétition en mode équipe.
+  final VoidCallback? onVoirEquipes;
 
   @override
   Widget build(BuildContext context) {
@@ -489,6 +537,17 @@ class _ActionsCompetition extends StatelessWidget {
                 onTap: onVoirAthletes,
               ),
             ),
+            if (onVoirEquipes != null)
+              SizedBox(
+                width: largeurCarte,
+                child: _CarteActionCompetition(
+                  titre: 'Équipes',
+                  description: 'Former les équipes',
+                  icone: Icons.group_work_outlined,
+                  couleur: Colors.teal,
+                  onTap: onVoirEquipes!,
+                ),
+              ),
             SizedBox(
               width: largeurCarte,
               child: _CarteActionCompetition(

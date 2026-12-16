@@ -28,6 +28,8 @@ class CreerCompetitionPage extends StatelessWidget {
       coachId: profilCoach.id,
       demarrageAutomatiqueMancheSuivante:
           donnees.demarrageAutomatiqueMancheSuivante,
+      mode: donnees.mode,
+      tailleEquipeMax: donnees.tailleEquipeMax,
       image: donnees.image,
     );
 
