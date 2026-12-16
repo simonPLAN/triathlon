@@ -1,3 +1,4 @@
+import '../../../domain/entities/equipe_manche.dart';
 import '../../../domain/entities/inscription.dart';
 import '../../../domain/entities/partage_epreuve.dart';
 import '../../../domain/ports/partage_epreuve_repository.dart';
@@ -33,4 +34,7 @@ class GererPartageEpreuve {
 
   Future<List<Inscription>> listerParticipants(String mancheId) =>
       _repository.listerParticipants(_id(mancheId));
+
+  Future<List<EquipeManche>> listerEquipes(String mancheId) =>
+      _repository.listerEquipes(_id(mancheId));
 }

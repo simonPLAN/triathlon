@@ -109,16 +109,6 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
         : _inscriptionController.inscriptions;
   }
 
-  /// Les corrections manuelles reposent encore sur les athlètes : elles ne
-  /// sont pas proposées pour un classement par équipes.
-  bool _correctionsIndisponibles() {
-    if (!_parEquipes) return false;
-    _afficherErreur(
-      'La correction manuelle n’est pas encore disponible en mode équipe.',
-    );
-    return true;
-  }
-
   MancheController get _mancheController {
     return widget.mancheController;
   }
@@ -318,10 +308,11 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     ];
     if (_parEquipes) {
       final gestion = _inscriptionController.equipes;
-      if (widget.saisieDeleguee || gestion == null) {
-        _erreurPartage = widget.saisieDeleguee
-            ? 'La saisie déléguée n’est pas encore disponible en mode équipe.'
-            : 'La gestion des équipes n’est pas disponible.';
+      if (widget.saisieDeleguee) {
+        operations.add(_chargerEquipesDeleguees());
+        if (_relais) operations.add(_chargerPassages());
+      } else if (gestion == null) {
+        _erreurPartage = 'La gestion des équipes n’est pas disponible.';
       } else {
         operations.add(
           gestion
@@ -393,6 +384,7 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
       await _resultatController.charger(_manche.id);
       if (_relais) await _chargerPassages();
       if (widget.saisieDeleguee && widget.partages != null) {
+        if (_parEquipes) await _chargerEquipesDeleguees();
         try {
           _inscriptionsDeleguees = await widget.partages!.listerParticipants(
             _manche.id,
@@ -419,10 +411,33 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
     }
   }
 
-  Map<String, String> get _nomsRelayeurs => {
-    for (final inscription in _inscriptionController.inscriptions)
-      inscription.athlete.id: inscription.athlete.nomComplet,
-  };
+  /// Saisie déléguée en mode équipe : noms des membres, lus avec les équipes.
+  Map<String, String> _nomsMembresDelegues = const {};
+
+  Map<String, String> get _nomsRelayeurs => widget.saisieDeleguee
+      ? _nomsMembresDelegues
+      : {
+          for (final inscription in _inscriptionController.inscriptions)
+            inscription.athlete.id: inscription.athlete.nomComplet,
+        };
+
+  Future<void> _chargerEquipesDeleguees() async {
+    final partages = widget.partages;
+    if (partages == null) {
+      _erreurPartage = 'Accès délégué indisponible.';
+      return;
+    }
+    try {
+      final equipes = await partages.listerEquipes(_manche.id);
+      _equipes = [for (final e in equipes) e.equipe];
+      _nomsMembresDelegues = {
+        for (final e in equipes)
+          for (final membre in e.membres) membre.id: membre.nomComplet,
+      };
+    } catch (erreur) {
+      _erreurPartage = erreur.toString().replaceFirst('StateError: ', '');
+    }
+  }
 
   Future<void> _enregistrerPassage(String athleteId) async {
     final relais = _resultatController.relais;
@@ -657,7 +672,6 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   Future<void> _saisirManuellement() async {
     if (_operationEnCours || !_manche.estTerminee) return;
-    if (_correctionsIndisponibles()) return;
     final athlete = await showDialog<Athlete>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -684,7 +698,6 @@ class _ResultatsManchePageState extends State<ResultatsManchePage>
 
   Future<void> _editerResultat(Athlete athlete, {Resultat? resultat}) async {
     if (_operationEnCours || !_manche.estTerminee) return;
-    if (_correctionsIndisponibles()) return;
     final mancheId = _manche.id;
     final correction = await showDialog<CorrectionResultat>(
       context: context,

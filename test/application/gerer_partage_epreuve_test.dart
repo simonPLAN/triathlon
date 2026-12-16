@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:triathlon/application/use_cases/epreuve/gerer_partage_epreuve.dart';
+import 'package:triathlon/domain/entities/equipe_manche.dart';
 import 'package:triathlon/domain/entities/inscription.dart';
 import 'package:triathlon/domain/entities/partage_epreuve.dart';
 import 'package:triathlon/domain/ports/partage_epreuve_repository.dart';
@@ -26,6 +27,9 @@ class _DepotPartageMemoire implements PartageEpreuveRepository {
   @override
   Future<List<Inscription>> listerParticipants(String mancheId) async =>
       const [];
+
+  @override
+  Future<List<EquipeManche>> listerEquipes(String mancheId) async => [];
 
   @override
   Future<void> retirer(String epreuveId, String coachId) async {

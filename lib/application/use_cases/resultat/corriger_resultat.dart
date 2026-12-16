@@ -82,6 +82,7 @@ class CorrigerResultat {
         tempsMillisecondes: tempsMillisecondes,
         commentaire: commentaire?.trim(),
         accepterDepublication: accepterDepublication,
+        participantEstEquipe: athlete.estEquipe,
       ),
     );
   }

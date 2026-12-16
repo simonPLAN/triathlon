@@ -3,6 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'conversion_chrono_epreuve.dart';
 import '../../../domain/entities/athlete.dart';
 import '../../../domain/entities/competition.dart';
+import '../../../domain/entities/equipe.dart';
+import '../../../domain/entities/equipe_manche.dart';
+import '../../../domain/entities/mode_competition.dart';
 import '../../../domain/entities/inscription.dart';
 import '../../../domain/entities/epreuve.dart';
 import '../../../domain/entities/partage_epreuve.dart';
@@ -82,6 +85,34 @@ class PartageEpreuveRepositorySupabase implements PartageEpreuveRepository {
   }
 
   @override
+  Future<List<EquipeManche>> listerEquipes(String mancheId) async {
+    final lignes = await _rpc('lister_equipes_manche_delegue', {
+      'p_manche_id': mancheId,
+    }) as List;
+    return lignes
+        .map((element) {
+          final ligne = Map<String, dynamic>.from(element as Map);
+          final membres = [
+            for (final membre in ligne['membres'] as List? ?? const [])
+              Athlete(
+                id: (membre as Map)['id'] as String,
+                pseudo: membre['pseudo'] as String,
+              ),
+          ];
+          return EquipeManche(
+            equipe: Equipe(
+              id: ligne['id'] as String,
+              competitionId: ligne['competition_id'] as String,
+              nom: ligne['nom'] as String,
+              athleteIds: membres.map((m) => m.id),
+            ),
+            membres: membres,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  @override
   Future<List<EpreuvePartagee>> listerPartagees() async {
     final lignes = await _rpc('lister_epreuves_partagees', {}) as List;
     return lignes
@@ -134,6 +165,10 @@ class PartageEpreuveRepositorySupabase implements PartageEpreuveRepository {
               ),
               demarrageAutomatiqueMancheSuivante:
                   c['demarrage_automatique_manche_suivante'] == true,
+              mode: ModeCompetition.depuisValeurBase(
+                c['mode_competition'] as String?,
+              ),
+              tailleEquipeMax: (c['taille_equipe_max'] as num?)?.toInt(),
             ),
           );
         })
